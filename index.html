@@ -914,16 +914,19 @@ service cloud.firestore {
     function parseFirebaseConfigText(raw) {
       if (!raw) return null;
       if (typeof raw === "object" && raw.apiKey && raw.projectId) return raw;
-      const text = String(raw).trim();
+
+      // تنظيف علامات التنصيص الذكية والمسافات الغريبة
+      const text = String(raw)
+        .replace(/[\u201C\u201D\u2018\u2019]/g, '"')
+        .trim();
       if (!text) return null;
 
-      // محاولة التحليل المباشر إذا كان النص JSON جاهزاً
       try {
         const direct = JSON.parse(text);
         if (direct && direct.apiKey && direct.projectId) return direct;
       } catch (e) {}
 
-      // استخراج المفاتيح القياسية لـ Firebase بدقة مهما كانت صيغة الكود المنسوخ
+      // استخراج القيم سواء كانت محاطة بعلامات تنصيص أو بدون علامات تنصيص
       const keys = [
         "apiKey",
         "authDomain",
@@ -936,7 +939,7 @@ service cloud.firestore {
       ];
       const extracted = {};
       for (const k of keys) {
-        const regex = new RegExp(`["']?${k}["']?\\s*:\\s*["'\`]([^"'\`]+)["'\`]`);
+        const regex = new RegExp(`["']?${k}["']?\\s*[:=]\\s*["'\`]?([^"'\`,;\\s}\\]]+)["'\`]?`, "i");
         const match = text.match(regex);
         if (match && match[1]) {
           extracted[k] = match[1].trim();
