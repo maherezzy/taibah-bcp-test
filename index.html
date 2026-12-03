@@ -1205,21 +1205,23 @@ service cloud.firestore {
             role: "admin",
             active: true
           };
-          completeLoginSuccess(fallbackProfile);
-          // جلب أو إنشاء ملف المستخدم في Firestore بالخلفية
-          getDoc(doc(fbDb, "bcp_users", cred.user.uid)).then(async (snap) => {
+          // إنشاء أو تحديث مستند المستخدم في Firestore فوراً قبل المزامنة
+          try {
+            const snap = await getDoc(doc(fbDb, "bcp_users", cred.user.uid));
             if (snap.exists()) {
               const p = snap.data();
               if (p.active === false) {
-                handleLogout();
-                showToast("تم إيقاف هذا الحساب من قبل المدير", "error");
-              } else {
-                completeLoginSuccess({ uid: cred.user.uid, ...p });
+                await handleLogout();
+                throw new Error("تم إيقاف هذا الحساب من قبل المدير");
               }
+              completeLoginSuccess({ uid: cred.user.uid, ...p });
             } else {
-              await setDoc(doc(fbDb, "bcp_users", cred.user.uid), fallbackProfile).catch(() => {});
+              await setDoc(doc(fbDb, "bcp_users", cred.user.uid), fallbackProfile);
+              completeLoginSuccess(fallbackProfile);
             }
-          }).catch(() => {});
+          } catch (syncUserErr) {
+            completeLoginSuccess(fallbackProfile);
+          }
         } else {
           const users = getLocalUsers();
           const matched = users.find(u => (u.email.toLowerCase() === emailInput || u.name.toLowerCase() === emailInput) && u.password === passInput);
@@ -1513,10 +1515,14 @@ service cloud.firestore {
         else sysSessions.unshift(sessionObj);
         localStorage.setItem(STORAGE_KEYS.SYS_SESSIONS, JSON.stringify(sysSessions));
         if (isCloudActive && fbDb) {
-          try {
-            await setDoc(doc(fbDb, "bcp_sessions", sessionObj.id), sessionObj);
-          } catch (err) {
-            showToast("تعذرت المزامنة السحابية: " + err.message, "error");
+          if (!fbAuth || !fbAuth.currentUser) {
+            showToast("يرجى تسجيل الخروج ثم الدخول بحساب Firebase لتفعيل المزامنة السحابية", "error");
+          } else {
+            try {
+              await setDoc(doc(fbDb, "bcp_sessions", sessionObj.id), sessionObj);
+            } catch (err) {
+              showToast("خطأ صلاحيات Firebase: تأكد من نشر قواعد Firestore Rules في لوحة التحكم", "error");
+            }
           }
         }
       } else {
@@ -1525,10 +1531,14 @@ service cloud.firestore {
         else dcSessions.unshift(sessionObj);
         localStorage.setItem(STORAGE_KEYS.DC_SESSIONS, JSON.stringify(dcSessions));
         if (isCloudActive && fbDb) {
-          try {
-            await setDoc(doc(fbDb, "bcp_dc_sessions", sessionObj.id), sessionObj);
-          } catch (err) {
-            showToast("تعذرت المزامنة السحابية: " + err.message, "error");
+          if (!fbAuth || !fbAuth.currentUser) {
+            showToast("يرجى تسجيل الخروج ثم الدخول بحساب Firebase لتفعيل المزامنة السحابية", "error");
+          } else {
+            try {
+              await setDoc(doc(fbDb, "bcp_dc_sessions", sessionObj.id), sessionObj);
+            } catch (err) {
+              showToast("خطأ صلاحيات Firebase: تأكد من نشر قواعد Firestore Rules في لوحة التحكم", "error");
+            }
           }
         }
       }
