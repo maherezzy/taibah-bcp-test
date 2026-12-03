@@ -378,4 +378,1559 @@
             <h2 class="text-base font-bold text-[#3E55A5]">ثالثاً: مؤشرات الأداء الرئيسية (KPIs)</h2>
           </div>
           <div class="overflow-x-auto border border-slate-200 rounded-xl">
-            <t
+            <table class="w-full text-xs text-right">
+              <thead class="bg-slate-50 text-slate-700 border-b border-slate-200">
+                <tr>
+                  <th class="p-3 font-bold">المؤشر</th>
+                  <th class="p-3 font-bold">الوحدة</th>
+                  <th class="p-3 font-bold">المستهدف</th>
+                  <th class="p-3 font-bold">القيمة الفعلية</th>
+                  <th class="p-3 font-bold">الحالة</th>
+                </tr>
+              </thead>
+              <tbody id="kpisTbody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- رابعاً: المشاكل المكتشفة والإجراءات التصحيحية -->
+        <section class="tu-card p-5 sm:p-6 space-y-4">
+          <div class="flex items-center justify-between border-b border-slate-200 pb-3">
+            <h2 class="text-base font-bold text-[#3E55A5]">رابعاً: المشاكل المكتشفة والإجراءات التصحيحية</h2>
+            <button type="button" onclick="addIssueRow()" class="no-print text-xs font-semibold text-[#008E76] hover:underline editable-btn">
+              + إضافة صف مشكلة
+            </button>
+          </div>
+          <div class="overflow-x-auto border border-slate-200 rounded-xl">
+            <table class="w-full text-xs text-right">
+              <thead class="bg-slate-50 text-slate-700 border-b border-slate-200">
+                <tr>
+                  <th class="p-3 font-bold">وصف المشكلة</th>
+                  <th class="p-3 font-bold">الإجراء التصحيحي المطلوب</th>
+                  <th class="p-3 font-bold">الأولوية</th>
+                  <th class="p-3 font-bold">المسؤول</th>
+                  <th class="p-3 font-bold">الحالة</th>
+                </tr>
+              </thead>
+              <tbody id="issuesTbody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- خامساً: النتائج والاستخلاصات العامة -->
+        <section class="tu-card p-5 sm:p-6 space-y-4">
+          <div class="border-b border-slate-200 pb-3">
+            <h2 class="text-base font-bold text-[#3E55A5]">خامساً: النتائج والاستخلاصات العامة</h2>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">ملخص نتائج الاختبار</label>
+              <textarea rows="3" data-bind="summary.resultsSummary" class="tu-input" placeholder="ملخص تنفيذي لنتائج الاختبارات..."></textarea>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">التوصيات العامة</label>
+              <textarea rows="3" data-bind="summary.recommendations" class="tu-input" placeholder="التوصيات الفنية والتنظيمية لتحسين الجاهزية..."></textarea>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">الحكم العام على الاختبار</label>
+              <select data-bind="summary.overallVerdict" class="tu-input">
+                <option value="">-- اختر الحكم العام --</option>
+                <option value="ناجح بالكامل">ناجح بالكامل</option>
+                <option value="ناجح مع ملاحظات">ناجح مع ملاحظات</option>
+                <option value="ناجح جزئياً">ناجح جزئياً</option>
+                <option value="فشل">فشل</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">الاختبار التالي المقرر</label>
+              <input type="date" data-bind="summary.nextTestDate" class="tu-input" />
+            </div>
+          </div>
+        </section>
+
+        <!-- سادساً: توقيعات الفريق والاعتماد -->
+        <section class="tu-card p-5 sm:p-6 space-y-4">
+          <div class="border-b border-slate-200 pb-3">
+            <h2 class="text-base font-bold text-[#3E55A5]">سادساً: توقيعات الفريق والاعتماد</h2>
+          </div>
+
+          <div id="signaturesGrid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+
+          <div class="pt-2">
+            <label class="block text-xs font-semibold text-slate-700 mb-1">ملاحظات الاعتماد</label>
+            <textarea rows="2" data-bind="signatures.approvalNotes" class="tu-input" placeholder="ملاحظات رئيس القسم / المدير المباشر عند الاعتماد..."></textarea>
+          </div>
+        </section>
+
+        <!-- دليل الحالات والرموز المستخدمة -->
+        <section class="tu-card p-5 bg-slate-50/70">
+          <h3 class="text-xs font-bold text-slate-700 mb-3">دليل الحالات والرموز المستخدمة:</h3>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 text-xs">
+            <div class="p-2.5 rounded-xl bg-white border border-slate-200">
+              <div class="font-bold text-slate-700">⬜ لم يختبر</div>
+              <div class="text-[11px] text-slate-500 mt-0.5">الاختبار لم يُنفَّذ بعد</div>
+            </div>
+            <div class="p-2.5 rounded-xl bg-white border border-emerald-200">
+              <div class="font-bold text-emerald-700">✅ نجح</div>
+              <div class="text-[11px] text-slate-500 mt-0.5">الاختبار اكتمل بنجاح وفق المعايير المحددة</div>
+            </div>
+            <div class="p-2.5 rounded-xl bg-white border border-red-200">
+              <div class="font-bold text-red-700">❌ فشل</div>
+              <div class="text-[11px] text-slate-500 mt-0.5">الاختبار فشل ويتطلب إجراءً تصحيحياً فورياً</div>
+            </div>
+            <div class="p-2.5 rounded-xl bg-white border border-amber-200">
+              <div class="font-bold text-amber-700">⚠️ جزئي</div>
+              <div class="text-[11px] text-slate-500 mt-0.5">نجح الاختبار جزئياً مع وجود ملاحظات</div>
+            </div>
+            <div class="p-2.5 rounded-xl bg-white border border-sky-200">
+              <div class="font-bold text-[#009FD6]">🔄 قيد التنفيذ</div>
+              <div class="text-[11px] text-slate-500 mt-0.5">الاختبار جارٍ حالياً</div>
+            </div>
+          </div>
+        </section>
+
+      </div>
+    </main>
+  </div>
+
+  <!-- =========================================================
+       النوافذ المنبثقة (Modals)
+  ========================================================= -->
+
+  <!-- 1. نافذة تهيئة أول مدير نظام (Admin) -->
+  <div id="setupAdminModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-slate-200">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3 mb-4">
+        <h3 class="text-base font-bold text-slate-900">تهيئة أول مدير نظام (Admin)</h3>
+        <button type="button" onclick="closeSetupFirstAdminModal()" class="text-slate-400 hover:text-slate-600 text-lg font-bold">×</button>
+      </div>
+      <form onsubmit="createFirstAdminAccount(event)" class="space-y-3.5">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">الاسم الكامل</label>
+          <input id="setupNameInput" type="text" required placeholder="م. أحمد الحربي" class="tu-input" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">البريد الإلكتروني</label>
+          <input id="setupEmailInput" type="email" required placeholder="admin@taibahu.edu.sa" class="tu-input" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">كلمة المرور (6 أحرف على الأقل)</label>
+          <input id="setupPassInput" type="password" minlength="6" required placeholder="••••••" class="tu-input" />
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeSetupFirstAdminModal()" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600">إلغاء</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-[#008E76] hover:bg-[#007561] text-white text-xs font-semibold">إنشاء والدخول</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 2. نافذة إعدادات Firebase -->
+  <div id="firebaseConfigModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-xl border border-slate-200 space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <h3 class="text-base font-bold text-slate-900">إعدادات الربط السحابي (Firebase)</h3>
+        <button type="button" onclick="closeFirebaseConfigModal()" class="text-slate-400 hover:text-slate-600 text-lg font-bold">×</button>
+      </div>
+      <p class="text-xs text-slate-600 leading-relaxed">
+        يعمل النظام مجاناً باستخدام <strong>Firebase Authentication</strong> و<strong>Firestore Database</strong> فقط (مع ضغط الصور تلقائياً وحفظها داخل قاعدة البيانات دون الحاجة لتفعيل Storage). الصق كائن <code>firebaseConfig</code> أدناه:
+      </p>
+      <textarea id="firebaseConfigTextarea" rows="7" dir="ltr" class="tu-input font-mono text-xs" placeholder='{
+  "apiKey": "...",
+  "authDomain": "...",
+  "projectId": "...",
+  "storageBucket": "...",
+  "messagingSenderId": "...",
+  "appId": "..."
+}'></textarea>
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-2">
+        <button type="button" onclick="clearFirebaseConfig()" class="px-3 py-2 rounded-xl border border-red-200 text-red-600 text-xs font-semibold">فصل الربط السحابي</button>
+        <div class="flex gap-2">
+          <button type="button" onclick="closeFirebaseConfigModal()" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600">إغلاق</button>
+          <button type="button" onclick="saveFirebaseConfig()" class="px-4 py-2 rounded-xl bg-[#3E55A5] text-white text-xs font-semibold">حفظ وتفعيل</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. نافذة إدارة المستخدمين والصلاحيات (Admin) -->
+  <div id="usersModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-3xl w-full p-6 shadow-xl border border-slate-200 max-h-[90vh] overflow-y-auto space-y-5">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <h3 class="text-base font-bold text-slate-900">إدارة المستخدمين والصلاحيات</h3>
+        <button type="button" onclick="closeUsersModal()" class="text-slate-400 hover:text-slate-600 text-lg font-bold">×</button>
+      </div>
+
+      <form onsubmit="addNewManagedUser(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+        <input id="newUserName" type="text" required placeholder="الاسم الكامل" class="tu-input" />
+        <input id="newUserEmail" type="email" required placeholder="البريد الإلكتروني" class="tu-input" />
+        <input id="newUserPassword" type="password" minlength="6" required placeholder="كلمة المرور" class="tu-input" />
+        <select id="newUserRole" class="tu-input">
+          <option value="tester">مختبر (Tester)</option>
+          <option value="viewer">مشاهد (Viewer)</option>
+          <option value="admin">مدير نظام (Admin)</option>
+        </select>
+        <button type="submit" class="px-3 py-2 rounded-xl bg-[#008E76] hover:bg-[#007561] text-white text-xs font-semibold">
+          + إضافة مستخدم
+        </button>
+      </form>
+
+      <div class="overflow-x-auto border border-slate-200 rounded-xl">
+        <table class="w-full text-xs text-right">
+          <thead class="bg-slate-50 border-b border-slate-200 text-slate-700">
+            <tr>
+              <th class="p-2.5 font-bold">الاسم</th>
+              <th class="p-2.5 font-bold">البريد الإلكتروني</th>
+              <th class="p-2.5 font-bold">الصلاحية</th>
+              <th class="p-2.5 font-bold">الحالة</th>
+            </tr>
+          </thead>
+          <tbody id="managedUsersTbody" class="divide-y divide-slate-100"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4. نافذة معاينة الصورة المكبرة -->
+  <div id="photoPreviewModal" class="hidden fixed inset-0 z-50 bg-slate-900/80 flex items-center justify-center p-4" onclick="closePhotoPreviewModal()">
+    <div class="bg-white rounded-2xl max-w-3xl w-full p-4 space-y-3" onclick="event.stopPropagation()">
+      <div class="flex items-center justify-between">
+        <span id="photoPreviewCaption" class="text-xs font-bold text-slate-800"></span>
+        <button type="button" onclick="closePhotoPreviewModal()" class="px-2.5 py-1 rounded-lg bg-slate-100 text-xs font-bold">إغلاق ×</button>
+      </div>
+      <img id="photoPreviewImg" src="" alt="معاينة الدليل المصور" class="w-full max-h-[75vh] object-contain rounded-xl bg-slate-100" />
+    </div>
+  </div>
+
+  <!-- =========================================================
+       البرمجة والتفاعل والمزامنة (JavaScript + Firebase Modular)
+  ========================================================= -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import {
+      getAuth,
+      signInWithEmailAndPassword,
+      createUserWithEmailAndPassword,
+      signOut
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+    import {
+      getFirestore,
+      doc,
+      getDoc,
+      setDoc,
+      collection,
+      onSnapshot
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+    // إعداد افتراضي اختياري (يمكن تعبئته من داخل واجهة إعدادات Firebase)
+    const DEFAULT_FIREBASE_CONFIG = null;
+
+    let fbApp = null;
+    let fbAuth = null;
+    let fbDb = null;
+    let unsubscribeSessions = null;
+    let unsubscribeUsers = null;
+    let unsubscribeSettings = null;
+    let syncDebounceTimer = null;
+
+    // توليد الشعار الرسمي المدمج (Data URI) لضمان ظهوره الفوري داخل الملف بدون أي ملفات خارجية
+    function buildEmbeddedTaibahLogoDataUri() {
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 190" width="760" height="190">
+        <defs>
+          <linearGradient id="tuSpiralGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#009FD6"/>
+            <stop offset="52%" stop-color="#3E55A5"/>
+            <stop offset="100%" stop-color="#008E76"/>
+          </linearGradient>
+        </defs>
+        <g transform="translate(525, 12)">
+          <path d="M105,8 C142,8 205,112 192,148 C179,184 31,184 18,148 C5,112 68,8 105,8 Z" fill="none" stroke="#009FD6" stroke-width="2.6"/>
+          <path d="M105,17 C139,19 196,113 183,146 C170,178 39,176 26,144 C14,111 71,15 105,17 Z" fill="none" stroke="#1887C8" stroke-width="2.4"/>
+          <path d="M105,26 C136,30 187,114 174,144 C161,172 47,168 35,140 C23,110 74,22 105,26 Z" fill="none" stroke="#2D6EB8" stroke-width="2.2"/>
+          <path d="M105,35 C133,41 178,115 165,141 C152,166 55,160 44,135 C33,109 77,29 105,35 Z" fill="none" stroke="#3E55A5" stroke-width="2.1"/>
+          <path d="M105,44 C130,52 169,116 156,138 C143,160 63,152 53,130 C43,108 80,36 105,44 Z" fill="none" stroke="#2E6899" stroke-width="2"/>
+          <path d="M105,53 C127,63 160,117 147,135 C134,153 71,144 62,125 C53,106 83,43 105,53 Z" fill="none" stroke="#187B8A" stroke-width="1.9"/>
+          <path d="M105,62 C124,74 151,118 138,132 C125,146 79,136 71,120 C63,104 86,50 105,62 Z" fill="none" stroke="#008E76" stroke-width="1.8"/>
+          <path d="M105,71 C121,85 142,118 129,129 C116,139 87,128 80,115 C73,102 89,57 105,71 Z" fill="none" stroke="#009FD6" stroke-width="1.6"/>
+          <path d="M105,80 C117,93 132,117 120,125 C109,132 94,121 89,110 C84,100 93,67 105,80 Z" fill="none" stroke="#3E55A5" stroke-width="1.5"/>
+          <path d="M105,89 C113,99 122,115 112,120 C103,124 98,115 96,106 C94,98 97,79 105,89 Z" fill="none" stroke="#008E76" stroke-width="1.4"/>
+        </g>
+        <text x="485" y="102" text-anchor="end" fill="#3E55A5" font-family="'IBM Plex Sans Arabic', 'Segoe UI', Tahoma, Arial, sans-serif" font-weight="700" font-size="82">جامعة طيبة</text>
+        <text x="482" y="158" text-anchor="end" fill="#3E55A5" font-family="'Segoe UI', Arial, sans-serif" font-weight="600" font-size="37" letter-spacing="2.2">TAIBAH UNIVERSITY</text>
+      </svg>`;
+      return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+    }
+
+    const DEFAULT_LOGO_SRC = buildEmbeddedTaibahLogoDataUri();
+
+    const STATUS_META = {
+      untested: { label: '⬜ لم يختبر', badge: 'bg-slate-100 text-slate-700 border-slate-300', bar: 'bg-slate-400' },
+      passed:   { label: '✅ نجح',      badge: 'bg-emerald-50 text-emerald-700 border-emerald-300', bar: 'bg-emerald-500' },
+      failed:   { label: '❌ فشل',      badge: 'bg-red-50 text-red-700 border-red-300', bar: 'bg-red-500' },
+      partial:  { label: '⚠️ جزئي',     badge: 'bg-amber-50 text-amber-700 border-amber-300', bar: 'bg-amber-500' },
+      running:  { label: '🔄 قيد التنفيذ', badge: 'bg-sky-50 text-[#009FD6] border-sky-300', bar: 'bg-[#009FD6]' }
+    };
+
+    const INCLUDED_TYPES_LIST = ['أداء', 'توفر', 'نسخ احتياطي', 'تعافي', 'أمان', 'شبكة'];
+    const INCLUDED_ELEMENTS_LIST = ['خوادم', 'خدمات', 'قواعد بيانات', 'VMs', 'شبكة', 'موزع أحمال'];
+
+    const TEST_CATEGORIES_DEF = [
+      {
+        id: 'servers',
+        title: '1 - اختبارات الخوادم (Servers)',
+        items: [
+          { id: 'srv_perf', name: 'اختبار الأداء (Performance)', goal: 'قياس استهلاك الموارد CPU وRAM وDisk', method: 'أدوات المراقبة: top, htop, vmstat, iostat' },
+          { id: 'srv_avail', name: 'اختبار التوافر (Availability)', goal: 'التأكد من إمكانية الوصول للخادم في جميع الأوقات', method: 'إرسال طلبات Ping / SSH / HTTP وقياس الاستجابة' },
+          { id: 'srv_backup', name: 'اختبار النسخ الاحتياطي (Backup)', goal: 'التأكد من نجاح عملية النسخ واستعادة البيانات', method: 'تشغيل سكريبت الاستعادة والتحقق من سلامة البيانات' },
+          { id: 'srv_stress', name: 'اختبار التحمل (Stress Test)', goal: 'تحديد الحد الأقصى للأحمال قبل تدهور الأداء', method: 'أدوات: stress-ng, Apache JMeter' },
+          { id: 'srv_failover', name: 'اختبار التعافي (Failover)', goal: 'التحقق من آلية التعافي التلقائي عند حدوث عطل', method: 'إيقاف الخادم الأساسي ومراقبة الانتقال للبديل' },
+          { id: 'srv_sec', name: 'اختبار الأمان (Security Hardening)', goal: 'التحقق من تطبيق سياسات الأمان وتحديثات النظام', method: 'فحص إعدادات الصلاحيات والتحديثات المثبتة' }
+        ]
+      },
+      {
+        id: 'services',
+        title: '2 - اختبارات خدمات النظام (System Services)',
+        items: [
+          { id: 'svc_run', name: 'اختبار تشغيل الخدمة', goal: 'التأكد من أن جميع الخدمات تعمل بشكل طبيعي', method: 'فحص سجلات الخدمة وتشغيل العمليات (systemctl status)' },
+          { id: 'svc_resp', name: 'اختبار الاستجابة (Response Time)', goal: 'قياس وقت استجابة الخدمات للطلبات الواردة', method: 'استخدام curl --max-time أو أدوات APM' },
+          { id: 'svc_restart', name: 'اختبار إعادة التشغيل (Restart Recovery)', goal: 'التحقق من أن الخدمات تعود تلقائياً بعد إعادة التشغيل', method: 'إعادة تشغيل الخادم ومراقبة حالة الخدمات' },
+          { id: 'svc_dep', name: 'اختبار الاعتمادية (Dependency Check)', goal: 'التأكد من تشغيل جميع الخدمات المعتمدة بالترتيب الصحيح', method: 'فحص ترتيب بدء التشغيل والاعتماديات في systemd' },
+          { id: 'svc_log', name: 'اختبار التسجيل والمراقبة (Logging)', goal: 'التحقق من تسجيل الأحداث في السجلات المركزية', method: 'مراجعة ملفات /var/log والتكامل مع SIEM' }
+        ]
+      },
+      {
+        id: 'databases',
+        title: '3 - اختبارات قواعد البيانات (Databases)',
+        items: [
+          { id: 'db_conn', name: 'اختبار الاتصال (Connectivity)', goal: 'التحقق من استجابة قاعدة البيانات للاتصالات', method: 'تنفيذ استعلام بسيط: SELECT 1' },
+          { id: 'db_perf', name: 'اختبار الأداء (Query Performance)', goal: 'قياس زمن الاستعلامات وعدد العمليات في الثانية', method: 'استخدام استعلامات كثيفة الموارد وأدوات pgbench/sysbench' },
+          { id: 'db_backup', name: 'اختبار النسخ الاحتياطي والاستعادة', goal: 'التحقق من قدرة النظام على استعادة البيانات بالكامل', method: 'تنفيذ عملية restore كاملة والتحقق من سلامة البيانات' },
+          { id: 'db_ha', name: 'اختبار التوافرية (Cluster/HA)', goal: 'التحقق من عمل قواعد البيانات على خوادم متعددة', method: 'اختبار الانتقال التلقائي (Failover) بين عقد الـ Cluster' },
+          { id: 'db_int', name: 'اختبار التكامل والصحة (Integrity)', goal: 'التحقق من سلامة البيانات وعدم تلفها', method: 'تشغيل أوامر DBCC CHECKDB / ANALYZE' },
+          { id: 'db_sec', name: 'اختبار الأمان (DB Security)', goal: 'مراجعة صلاحيات المستخدمين وسياسات الوصول', method: 'فحص قوائم ACL والمستخدمين المصرح لهم' },
+          { id: 'db_rep', name: 'اختبار النسخ المتزامن (Replication)', goal: 'التحقق من تزامن البيانات بين الخادم الأساسي والنسخ', method: 'إجراء تعديل ومراقبة انعكاسه على نسخ الـ Replica' }
+        ]
+      },
+      {
+        id: 'vms',
+        title: '4 - اختبارات الخوادم الافتراضية (Virtual Machines)',
+        items: [
+          { id: 'vm_cfg', name: 'اختبار الإعدادات (Config Check)', goal: 'التحقق من إعدادات الموارد vCPU و vRAM و vDisk', method: 'مراجعة لوحة تحكم الـ Hypervisor (VMware/Hyper-V)' },
+          { id: 'vm_avail', name: 'اختبار التوافر (VM Availability)', goal: 'التحقق من تشغيل الأجهزة الافتراضية بشكل مستمر', method: 'Ping المستمر وفحص حالة VM من لوحة التحكم' },
+          { id: 'vm_mig', name: 'اختبار الانتقال الحي (Live Migration)', goal: 'التحقق من إمكانية ترحيل VM دون انقطاع الخدمة', method: 'vMotion أو Live Migration وقياس وقت التوقف' },
+          { id: 'vm_snap', name: 'اختبار اللقطات (Snapshots)', goal: 'التحقق من صحة آلية الـ Snapshot والاستعادة منها', method: 'أخذ Snapshot وإجراء تعديلات ثم الاستعادة' },
+          { id: 'vm_perf', name: 'اختبار الأداء (VM Performance)', goal: 'قياس استهلاك الموارد على مستوى الـ Hypervisor', method: 'مراقبة الأداء عبر vCenter / SCVMM' }
+        ]
+      },
+      {
+        id: 'network',
+        title: '5 - اختبارات الشبكة (Network)',
+        items: [
+          { id: 'net_conn', name: 'اختبار الاتصال (Connectivity)', goal: 'التحقق من اتصال الشبكة بين الأجهزة والأنظمة', method: 'Ping, Traceroute, Telnet' },
+          { id: 'net_bw', name: 'اختبار عرض النطاق (Bandwidth)', goal: 'قياس السرعة المتاحة للشبكة الداخلية والخارجية', method: 'أدوات: iPerf3, SpeedTest CLI' },
+          { id: 'net_fw', name: 'اختبار الأمان (Firewall/ACL)', goal: 'فحص إعدادات الجدار الناري والبروتوكولات المسموح بها', method: 'nmap, فحص قواعد الجدار الناري يدوياً' },
+          { id: 'net_dns', name: 'اختبار DNS', goal: 'التحقق من صحة استجابات خوادم DNS', method: 'nslookup, dig للأسماء الداخلية والخارجية' },
+          { id: 'net_vpn', name: 'اختبار VPN والاتصال الآمن', goal: 'التحقق من عمل اتصالات VPN للمستخدمين البعيدين', method: 'الاتصال عبر VPN واختبار الوصول للموارد الداخلية' },
+          { id: 'net_red', name: 'اختبار التكرار (Redundancy)', goal: 'التحقق من وجود مسارات شبكية بديلة عند الأعطال', method: 'قطع مسار رئيسي ومراقبة الانتقال للمسار الاحتياطي' },
+          { id: 'net_lat', name: 'اختبار زمن التأخير (Latency)', goal: 'قياس زمن التأخير بين الأنظمة الحرجة', method: 'ping -c 100 وتحليل متوسط وأعلى قيمة RTT' }
+        ]
+      },
+      {
+        id: 'lb',
+        title: '6 - اختبارات موزع الأحمال (Load Balancer)',
+        items: [
+          { id: 'lb_dist', name: 'اختبار توزيع الحمل (Distribution)', goal: 'التحقق من توزيع الحمل بالتساوي بين الخوادم', method: 'إرسال طلبات متكررة ومراقبة التوزيع عبر سجلات الـ LB' },
+          { id: 'lb_hc', name: 'اختبار الصحة (Health Checks)', goal: 'التحقق من اكتشاف وتعطيل الخوادم غير الجاهزة تلقائياً', method: 'إيقاف خادم خلفي ومراقبة استجابة الـ LB' },
+          { id: 'lb_sess', name: 'اختبار الجلسات (Session Persistence)', goal: 'التحقق من ربط جلسة المستخدم بنفس الخادم', method: 'اختبار sticky sessions عبر متصفح أو أداة curl' },
+          { id: 'lb_ssl', name: 'اختبار SSL Termination', goal: 'التحقق من إنهاء الـ SSL عند الـ LB بشكل صحيح', method: 'فحص شهادات SSL وإعدادات HTTPS' },
+          { id: 'lb_load', name: 'اختبار الحمل الكبير (High Load)', goal: 'اختبار سلوك الـ LB عند أعلى مستويات الطلبات', method: 'أدوات: Apache JMeter, Locust' }
+        ]
+      },
+      {
+        id: 'other',
+        title: '7 - اختبارات إضافية وأخرى',
+        items: [
+          { id: 'oth_full', name: 'اختبار النسخ الاحتياطي الكامل للنظام', goal: 'التأكد من إمكانية استعادة النظام بالكامل بعد فشل كامل', method: 'Full restore اختبار في بيئة معزولة' },
+          { id: 'oth_dr', name: 'اختبار خطة التعافي من الكوارث (DR Test)', goal: 'التحقق من جاهزية موقع الـ DR للتشغيل الكامل', method: 'تفعيل موقع DR وقياس RTO/RPO الفعلي' },
+          { id: 'oth_e2e', name: 'اختبار تكامل الأنظمة (Integration)', goal: 'التحقق من تواصل الأنظمة مع بعضها بشكل سليم', method: 'سيناريوهات اختبار شاملة من نهاية إلى نهاية (E2E)' },
+          { id: 'oth_custom', name: 'اختبار مخصص (Custom Test)', goal: '', method: '', customEditable: true }
+        ]
+      }
+    ];
+
+    function createDefaultSession(title = 'جلسة اختبار استمرارية الأعمال الرئيسية') {
+      const tests = {};
+      TEST_CATEGORIES_DEF.forEach(cat => {
+        cat.items.forEach(item => {
+          tests[item.id] = {
+            status: 'untested',
+            result: '',
+            customGoal: item.goal || '',
+            customMethod: item.method || '',
+            images: []
+          };
+        });
+      });
+
+      return {
+        id: 'sess-' + Date.now(),
+        title,
+        locked: false,
+        updatedAt: new Date().toISOString(),
+        general: {
+          version: '1.0',
+          testDate: new Date().toISOString().split('T')[0],
+          startTime: '',
+          endTime: '',
+          department: 'وكالة العمادة للتخطيط والتحول الرقمي',
+          testManager: '',
+          testType: '',
+          environment: '',
+          team: [
+            { name: '', phone: '', org: '', role: '' },
+            { name: '', phone: '', org: '', role: '' },
+            { name: '', phone: '', org: '', role: '' }
+          ]
+        },
+        scope: {
+          mainGoal: '',
+          includedTypes: [],
+          includedElements: [],
+          excludedSystems: ''
+        },
+        tests,
+        kpis: [
+          { id: 'rto', name: 'وقت استعادة النظام (RTO)', unit: 'ساعة', target: 'أقل من 4 ساعات', actual: '', status: 'untested' },
+          { id: 'rpo', name: 'هدف نقطة الاستعادة (RPO)', unit: 'ساعة', target: 'أقل من 1 ساعة', actual: '', status: 'untested' },
+          { id: 'uptime', name: 'نسبة التوافر (Uptime)', unit: '%', target: '99.9% أو أعلى', actual: '', status: 'untested' },
+          { id: 'resp', name: 'متوسط زمن الاستجابة', unit: 'ثانية', target: 'أقل من 2 ثانية', actual: '', status: 'untested' },
+          { id: 'passrate', name: 'نسبة نجاح الاختبارات', unit: '%', target: '100%', actual: '0%', status: 'untested' }
+        ],
+        issues: Array.from({ length: 5 }, (_, i) => ({
+          id: 'iss-' + (i + 1),
+          description: '',
+          action: '',
+          priority: '',
+          owner: '',
+          status: ''
+        })),
+        summary: {
+          resultsSummary: '',
+          overallVerdict: '',
+          recommendations: '',
+          nextTestDate: ''
+        },
+        signatures: {
+          sysAdminName: '',
+          sysAdminSig: '',
+          testManagerName: '',
+          testManagerSig: '',
+          team1Name: '',
+          team1Sig: '',
+          secOfficerName: '',
+          secOfficerSig: '',
+          approverName: '',
+          approverSig: '',
+          team2Name: '',
+          team2Sig: '',
+          approvalNotes: ''
+        }
+      };
+    }
+
+    let store = {
+      firebaseConfig: DEFAULT_FIREBASE_CONFIG,
+      logoDataUrl: '',
+      adminInitialized: false,
+      users: [],
+      currentUser: null,
+      sessions: [],
+      activeSessionId: null
+    };
+
+    function loadLocalStore() {
+      try {
+        const raw = localStorage.getItem('taibah_bcp_system_v4');
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          store = { ...store, ...parsed };
+        }
+      } catch (e) {
+        console.warn('LocalStorage read error:', e);
+      }
+      if (!Array.isArray(store.sessions) || store.sessions.length === 0) {
+        const s = createDefaultSession();
+        store.sessions = [s];
+        store.activeSessionId = s.id;
+      }
+      if (!store.activeSessionId && store.sessions.length > 0) {
+        store.activeSessionId = store.sessions[0].id;
+      }
+    }
+
+    function persistStore() {
+      try {
+        localStorage.setItem('taibah_bcp_system_v4', JSON.stringify(store));
+      } catch (e) {
+        console.warn('LocalStorage write warning:', e);
+      }
+    }
+
+    function getActiveSession() {
+      let s = store.sessions.find(item => item.id === store.activeSessionId);
+      if (!s) {
+        if (store.sessions.length === 0) {
+          s = createDefaultSession();
+          store.sessions.push(s);
+        } else {
+          s = store.sessions[0];
+        }
+        store.activeSessionId = s.id;
+      }
+      return s;
+    }
+
+    function canEditCurrentSession() {
+      const u = store.currentUser;
+      const s = getActiveSession();
+      if (!u) return false;
+      if (u.role === 'viewer') return false;
+      if (s.locked && u.role !== 'admin') return false;
+      return true;
+    }
+
+    function showNotice(msg, isError = false) {
+      const el = document.getElementById('toastNotice');
+      if (!el) return;
+      el.textContent = msg;
+      el.className = `fixed bottom-5 left-5 z-50 px-4 py-3 rounded-xl shadow-lg text-xs font-semibold transition-all ${
+        isError ? 'bg-red-600 text-white' : 'bg-slate-900 text-white'
+      }`;
+      el.classList.remove('hidden');
+      clearTimeout(el._timer);
+      el._timer = setTimeout(() => el.classList.add('hidden'), 3200);
+    }
+
+    function refreshAuthFooterVisibility() {
+      const hasAdmin = store.adminInitialized || store.users.some(u => u.role === 'admin');
+      const hasFirebase = Boolean(store.firebaseConfig && store.firebaseConfig.apiKey && store.firebaseConfig.projectId);
+      const setupBtn = document.getElementById('setupFirstAdminLinkBtn');
+      const fbBtn = document.getElementById('authFirebaseLinkBtn');
+      const footer = document.getElementById('authFooterLinks');
+
+      if (setupBtn) setupBtn.classList.toggle('hidden', hasAdmin);
+      if (fbBtn) fbBtn.classList.toggle('hidden', hasFirebase);
+      if (footer) footer.classList.toggle('hidden', hasAdmin && hasFirebase);
+    }
+
+    function initFirebaseIfConfigured() {
+      if (!store.firebaseConfig || !store.firebaseConfig.apiKey || !store.firebaseConfig.projectId) {
+        updateSyncBadge('وضع العمل المحلي (بدون ربط سحابي)', 'amber');
+        refreshAuthFooterVisibility();
+        return false;
+      }
+      try {
+        if (!fbApp) {
+          fbApp = initializeApp(store.firebaseConfig);
+          fbAuth = getAuth(fbApp);
+          fbDb = getFirestore(fbApp);
+        }
+        updateSyncBadge('متصل بقاعدة البيانات المركزية', 'emerald');
+        refreshAuthFooterVisibility();
+        return true;
+      } catch (err) {
+        console.error('Firebase init failed:', err);
+        updateSyncBadge('تعذر الاتصال بـ Firebase - وضع محلي', 'red');
+        refreshAuthFooterVisibility();
+        return false;
+      }
+    }
+
+    function updateSyncBadge(text, color) {
+      const badge = document.getElementById('syncStatusBadge');
+      if (!badge) return;
+      const colors = {
+        emerald: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+        amber: 'bg-amber-50 text-amber-700 border-amber-200',
+        red: 'bg-red-50 text-red-700 border-red-200'
+      };
+      badge.className = `inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold border ${colors[color] || colors.amber}`;
+      badge.innerHTML = `<span class="w-2 h-2 rounded-full ${color === 'emerald' ? 'bg-emerald-500 animate-pulse' : color === 'red' ? 'bg-red-500' : 'bg-amber-500'}"></span><span>${text}</span>`;
+    }
+
+    function scheduleCloudSync() {
+      persistStore();
+      updateDashboardAndCounters();
+      if (!fbDb || !store.currentUser) return;
+      clearTimeout(syncDebounceTimer);
+      syncDebounceTimer = setTimeout(async () => {
+        try {
+          const session = getActiveSession();
+          session.updatedAt = new Date().toISOString();
+          await setDoc(doc(fbDb, 'bcp_sessions', session.id), session);
+        } catch (err) {
+          console.error('Firestore sync error:', err);
+          showNotice('تعذر مزامنة التعديل مع السحابة: ' + (err.message || ''), true);
+        }
+      }, 600);
+    }
+
+    function startRealtimeListeners() {
+      if (!fbDb) return;
+      if (unsubscribeSessions) unsubscribeSessions();
+      unsubscribeSessions = onSnapshot(collection(fbDb, 'bcp_sessions'), (snap) => {
+        const remoteSessions = [];
+        snap.forEach(d => remoteSessions.push(d.data()));
+        if (remoteSessions.length > 0) {
+          store.sessions = remoteSessions;
+          if (!store.sessions.some(s => s.id === store.activeSessionId)) {
+            store.activeSessionId = store.sessions[0].id;
+          }
+          persistStore();
+          renderSessionSelector();
+          renderAllSections();
+          updateDashboardAndCounters();
+        }
+      });
+
+      if (unsubscribeUsers) unsubscribeUsers();
+      unsubscribeUsers = onSnapshot(collection(fbDb, 'bcp_users'), (snap) => {
+        const remoteUsers = [];
+        snap.forEach(d => remoteUsers.push({ id: d.id, ...d.data() }));
+        if (remoteUsers.length > 0) {
+          store.users = remoteUsers;
+          if (remoteUsers.some(u => u.role === 'admin')) {
+            store.adminInitialized = true;
+          }
+          persistStore();
+          refreshAuthFooterVisibility();
+          renderManagedUsersTable();
+        }
+      });
+
+      if (unsubscribeSettings) unsubscribeSettings();
+      unsubscribeSettings = onSnapshot(doc(fbDb, 'bcp_settings', 'branding'), (snap) => {
+        if (snap.exists() && snap.data().logoDataUrl) {
+          store.logoDataUrl = snap.data().logoDataUrl;
+          persistStore();
+          applyLogoToImages();
+        }
+      });
+    }
+
+    // =========================================================
+    // إدارة المصادقة والصلاحيات
+    // =========================================================
+    window.handleLogin = async function(e) {
+      e.preventDefault();
+      const email = document.getElementById('loginEmail').value.trim().toLowerCase();
+      const password = document.getElementById('loginPassword').value;
+      const alertBox = document.getElementById('authAlertBox');
+      const btn = document.getElementById('loginSubmitBtn');
+      alertBox.classList.add('hidden');
+      btn.disabled = true;
+      btn.textContent = 'جاري التحقق...';
+
+      try {
+        if (fbAuth && fbDb) {
+          const cred = await signInWithEmailAndPassword(fbAuth, email, password);
+          const userSnap = await getDoc(doc(fbDb, 'bcp_users', cred.user.uid));
+          if (!userSnap.exists()) {
+            throw new Error('لم يتم العثور على ملف صلاحيات لهذا المستخدم.');
+          }
+          const uData = userSnap.data();
+          if (uData.active === false) {
+            await signOut(fbAuth);
+            throw new Error('تم تعطيل هذا الحساب من قبل مدير النظام.');
+          }
+          store.currentUser = { id: cred.user.uid, ...uData };
+          if (uData.role === 'admin') store.adminInitialized = true;
+          persistStore();
+          refreshAuthFooterVisibility();
+          enterWorkspace();
+          startRealtimeListeners();
+          showNotice(`مرحباً بك، ${store.currentUser.name}`);
+        } else {
+          const found = store.users.find(u => u.email.toLowerCase() === email);
+          if (!found) {
+            throw new Error('الحساب غير مسجل. تحقق من البريد الإلكتروني وكلمة المرور.');
+          }
+          if (found.active === false) {
+            throw new Error('هذا الحساب معطل.');
+          }
+          if (found.password && found.password !== password) {
+            throw new Error('كلمة المرور غير صحيحة.');
+          }
+          store.currentUser = found;
+          if (found.role === 'admin') store.adminInitialized = true;
+          persistStore();
+          refreshAuthFooterVisibility();
+          enterWorkspace();
+          showNotice(`تم تسجيل الدخول: ${found.name}`);
+        }
+      } catch (err) {
+        alertBox.textContent = err.message || 'فشل تسجيل الدخول، تحقق من البيانات.';
+        alertBox.classList.remove('hidden');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'تسجيل الدخول';
+      }
+    };
+
+    window.openSetupFirstAdminModal = () => document.getElementById('setupAdminModal').classList.remove('hidden');
+    window.closeSetupFirstAdminModal = () => document.getElementById('setupAdminModal').classList.add('hidden');
+
+    window.createFirstAdminAccount = async function(e) {
+      e.preventDefault();
+      const name = document.getElementById('setupNameInput').value.trim();
+      const email = document.getElementById('setupEmailInput').value.trim().toLowerCase();
+      const password = document.getElementById('setupPassInput').value;
+      if (!name || !email || !password) return;
+
+      const adminUser = {
+        id: 'usr-' + Date.now(),
+        name,
+        email,
+        password,
+        role: 'admin',
+        jobTitle: 'مدير النظام',
+        active: true
+      };
+
+      if (fbAuth && fbDb) {
+        try {
+          const cred = await createUserWithEmailAndPassword(fbAuth, email, password);
+          adminUser.id = cred.user.uid;
+          const { password: _, ...safeUser } = adminUser;
+          await setDoc(doc(fbDb, 'bcp_users', cred.user.uid), safeUser);
+          await setDoc(doc(fbDb, 'bcp_sessions', getActiveSession().id), getActiveSession());
+        } catch (err) {
+          showNotice('تعذر الإنشاء في Firebase: ' + (err.message || err.code), true);
+          return;
+        }
+      }
+
+      store.users = store.users.filter(u => u.email.toLowerCase() !== email);
+      store.users.unshift(adminUser);
+      store.currentUser = adminUser;
+      store.adminInitialized = true;
+      persistStore();
+      refreshAuthFooterVisibility();
+
+      closeSetupFirstAdminModal();
+      enterWorkspace();
+      if (fbDb) startRealtimeListeners();
+      showNotice('تم إنشاء حساب مدير النظام وتسجيل الدخول بنجاح');
+    };
+
+    window.handleLogout = async function() {
+      try { if (fbAuth) await signOut(fbAuth); } catch (_) {}
+      if (unsubscribeSessions) unsubscribeSessions();
+      if (unsubscribeUsers) unsubscribeUsers();
+      if (unsubscribeSettings) unsubscribeSettings();
+      store.currentUser = null;
+      persistStore();
+      refreshAuthFooterVisibility();
+      document.getElementById('workspaceApp').classList.add('hidden');
+      document.getElementById('authScreen').classList.remove('hidden');
+    };
+
+    // إعدادات Firebase
+    window.openFirebaseConfigModal = () => {
+      const ta = document.getElementById('firebaseConfigTextarea');
+      ta.value = store.firebaseConfig ? JSON.stringify(store.firebaseConfig, null, 2) : '';
+      document.getElementById('firebaseConfigModal').classList.remove('hidden');
+    };
+    window.closeFirebaseConfigModal = () => document.getElementById('firebaseConfigModal').classList.add('hidden');
+
+    window.saveFirebaseConfig = () => {
+      const raw = document.getElementById('firebaseConfigTextarea').value.trim();
+      if (!raw) return;
+      try {
+        const cleaned = raw.replace(/^const\s+\w+\s*=\s*/, '').replace(/;$/, '');
+        const parsed = JSON.parse(cleaned);
+        if (!parsed.apiKey || !parsed.projectId) {
+          throw new Error('يجب أن يحتوي الكود على apiKey و projectId');
+        }
+        store.firebaseConfig = parsed;
+        persistStore();
+        fbApp = null;
+        initFirebaseIfConfigured();
+        closeFirebaseConfigModal();
+        showNotice('تم حفظ إعدادات Firebase وتفعيل الربط بنجاح');
+      } catch (err) {
+        showNotice('صيغة JSON غير صحيحة: ' + err.message, true);
+      }
+    };
+
+    window.clearFirebaseConfig = () => {
+      store.firebaseConfig = null;
+      fbApp = null;
+      fbAuth = null;
+      fbDb = null;
+      persistStore();
+      updateSyncBadge('وضع العمل المحلي (بدون ربط سحابي)', 'amber');
+      refreshAuthFooterVisibility();
+      closeFirebaseConfigModal();
+      showNotice('تم فصل الربط السحابي والعودة للوضع المحلي');
+    };
+
+    // إدارة المستخدمين
+    window.openUsersModal = () => {
+      renderManagedUsersTable();
+      document.getElementById('usersModal').classList.remove('hidden');
+    };
+    window.closeUsersModal = () => document.getElementById('usersModal').classList.add('hidden');
+
+    window.addNewManagedUser = async function(e) {
+      e.preventDefault();
+      if (!store.currentUser || store.currentUser.role !== 'admin') return;
+      const name = document.getElementById('newUserName').value.trim();
+      const email = document.getElementById('newUserEmail').value.trim().toLowerCase();
+      const password = document.getElementById('newUserPassword').value;
+      const role = document.getElementById('newUserRole').value;
+
+      const newUser = {
+        id: 'usr-' + Date.now(),
+        name,
+        email,
+        password,
+        role,
+        active: true
+      };
+
+      if (fbAuth && fbDb && store.firebaseConfig) {
+        try {
+          const secondaryApp = initializeApp(store.firebaseConfig, 'sec-' + Date.now());
+          const secAuth = getAuth(secondaryApp);
+          const cred = await createUserWithEmailAndPassword(secAuth, email, password);
+          await signOut(secAuth);
+          newUser.id = cred.user.uid;
+          const { password: _, ...safeUser } = newUser;
+          await setDoc(doc(fbDb, 'bcp_users', cred.user.uid), safeUser);
+        } catch (err) {
+          showNotice('خطأ في إضافة المستخدم سحابياً: ' + (err.message || err.code), true);
+          return;
+        }
+      }
+
+      store.users = store.users.filter(u => u.email !== email);
+      store.users.push(newUser);
+      persistStore();
+      renderManagedUsersTable();
+      e.target.reset();
+      showNotice(`تمت إضافة المستخدم ${name}`);
+    };
+
+    window.updateUserRoleOrStatus = async function(userId, field, value) {
+      const idx = store.users.findIndex(u => u.id === userId);
+      if (idx === -1) return;
+      store.users[idx][field] = value;
+      persistStore();
+      if (fbDb) {
+        const { password: _, ...safeUser } = store.users[idx];
+        await setDoc(doc(fbDb, 'bcp_users', userId), safeUser, { merge: true });
+      }
+      renderManagedUsersTable();
+      showNotice('تم تحديث بيانات المستخدم');
+    };
+
+    function renderManagedUsersTable() {
+      const tbody = document.getElementById('managedUsersTbody');
+      if (!tbody) return;
+      tbody.innerHTML = store.users.map(u => `
+        <tr>
+          <td class="p-2.5 font-semibold text-slate-800">${escapeHtml(u.name)}</td>
+          <td class="p-2.5 text-slate-600" dir="ltr">${escapeHtml(u.email)}</td>
+          <td class="p-2.5">
+            <select onchange="updateUserRoleOrStatus('${u.id}', 'role', this.value)" class="rounded-lg border border-slate-300 px-2 py-1 text-xs">
+              <option value="admin" ${u.role === 'admin' ? 'selected' : ''}>مدير نظام (Admin)</option>
+              <option value="tester" ${u.role === 'tester' ? 'selected' : ''}>مختبر (Tester)</option>
+              <option value="viewer" ${u.role === 'viewer' ? 'selected' : ''}>مشاهد (Viewer)</option>
+            </select>
+          </td>
+          <td class="p-2.5">
+            <button type="button" onclick="updateUserRoleOrStatus('${u.id}', 'active', ${u.active === false ? 'true' : 'false'})"
+              class="px-2.5 py-1 rounded-full text-[11px] font-bold ${u.active === false ? 'bg-red-100 text-red-700' : 'bg-emerald-100 text-emerald-700'}">
+              ${u.active === false ? 'معطل' : 'نشط'}
+            </button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    // =========================================================
+    // إدارة الجلسات والشعار والتبويبات
+    // =========================================================
+    function applyLogoToImages() {
+      const src = store.logoDataUrl || DEFAULT_LOGO_SRC;
+      document.querySelectorAll('.university-logo-img').forEach(img => {
+        img.style.display = 'inline-block';
+        img.src = src;
+      });
+    }
+
+    window.handleLogoUpload = function(e) {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = async (ev) => {
+        store.logoDataUrl = ev.target.result;
+        persistStore();
+        applyLogoToImages();
+        if (fbDb && store.currentUser && store.currentUser.role === 'admin') {
+          try {
+            await setDoc(doc(fbDb, 'bcp_settings', 'branding'), { logoDataUrl: store.logoDataUrl }, { merge: true });
+          } catch (_) {}
+        }
+        showNotice('تم تحديث شعار الجامعة في النظام');
+      };
+      reader.readAsDataURL(file);
+    };
+
+    window.switchMainView = function(view) {
+      const formView = document.getElementById('formView');
+      const dashView = document.getElementById('dashboardView');
+      const tabForm = document.getElementById('tabFormBtn');
+      const tabDash = document.getElementById('tabDashBtn');
+      if (view === 'dashboard') {
+        formView.classList.add('hidden');
+        dashView.classList.remove('hidden');
+        tabDash.className = 'px-3.5 py-1.5 rounded-lg text-xs font-bold bg-[#3E55A5] text-white shadow-xs transition';
+        tabForm.className = 'px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition';
+        updateDashboardAndCounters();
+      } else {
+        dashView.classList.add('hidden');
+        formView.classList.remove('hidden');
+        tabForm.className = 'px-3.5 py-1.5 rounded-lg text-xs font-bold bg-[#3E55A5] text-white shadow-xs transition';
+        tabDash.className = 'px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition';
+      }
+    };
+
+    function renderSessionSelector() {
+      const sel = document.getElementById('sessionSelect');
+      if (!sel) return;
+      sel.innerHTML = store.sessions.map(s =>
+        `<option value="${s.id}" ${s.id === store.activeSessionId ? 'selected' : ''}>${escapeHtml(s.title)} (${s.general?.testDate || ''})</option>`
+      ).join('');
+    }
+
+    window.selectSession = function(sessionId) {
+      store.activeSessionId = sessionId;
+      persistStore();
+      renderAllSections();
+      updateDashboardAndCounters();
+    };
+
+    window.createNewSessionPrompt = function() {
+      if (!store.currentUser || store.currentUser.role === 'viewer') return;
+      const dateStr = new Date().toISOString().split('T')[0];
+      const newS = createDefaultSession(`جلسة اختبار (${dateStr})`);
+      store.sessions.unshift(newS);
+      store.activeSessionId = newS.id;
+      renderSessionSelector();
+      renderAllSections();
+      scheduleCloudSync();
+      showNotice('تم إنشاء جلسة اختبار جديدة');
+    };
+
+    window.toggleSessionLock = function() {
+      if (!store.currentUser || store.currentUser.role !== 'admin') return;
+      const s = getActiveSession();
+      s.locked = !s.locked;
+      renderAllSections();
+      scheduleCloudSync();
+      showNotice(s.locked ? 'تم قفل الجلسة للاعتماد' : 'تم فتح الجلسة للتعديل');
+    };
+
+    window.exportSessionJson = function() {
+      const s = getActiveSession();
+      const blob = new Blob([JSON.stringify(s, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `BCP-Test-${s.general?.testDate || 'export'}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    };
+
+    // =========================================================
+    // بناء وعرض جميع أقسام النموذج
+    // =========================================================
+    function renderUserHeader() {
+      const u = store.currentUser;
+      if (!u) return;
+      const isAdmin = u.role === 'admin';
+      const roleLabels = { admin: 'مدير النظام (Admin)', tester: 'مختبر (Tester)', viewer: 'مشاهد (Viewer)' };
+      document.getElementById('currentUserBadge').textContent = `${u.name} • ${roleLabels[u.role] || u.role}`;
+      document.getElementById('manageUsersBtn').classList.toggle('hidden', !isAdmin);
+      document.getElementById('workspaceFirebaseBtn').classList.toggle('hidden', !isAdmin);
+      document.getElementById('uploadLogoLabel').classList.toggle('hidden', !isAdmin);
+      document.getElementById('toggleLockBtn').classList.toggle('hidden', !isAdmin);
+      document.getElementById('newSessionBtn').classList.toggle('hidden', u.role === 'viewer');
+    }
+
+    function renderAllSections() {
+      const session = getActiveSession();
+      const editable = canEditCurrentSession();
+
+      document.getElementById('lockStateBadge').classList.toggle('hidden', !session.locked);
+
+      document.querySelectorAll('[data-bind]').forEach(el => {
+        const path = el.getAttribute('data-bind').split('.');
+        let val = session;
+        for (const p of path) val = val ? val[p] : '';
+        el.value = val || '';
+        el.disabled = !editable;
+        el.oninput = (e) => {
+          let target = session;
+          for (let i = 0; i < path.length - 1; i++) target = target[path[i]];
+          target[path[path.length - 1]] = e.target.value;
+          scheduleCloudSync();
+        };
+      });
+
+      renderTeamTable(session, editable);
+      renderScopeCheckboxes(session, editable);
+      renderTestCategories(session, editable);
+      renderKpisTable(session, editable);
+      renderIssuesTable(session, editable);
+      renderSignaturesGrid(session, editable);
+    }
+
+    function renderTeamTable(session, editable) {
+      const tbody = document.getElementById('teamMembersTbody');
+      tbody.innerHTML = session.general.team.map((m, idx) => `
+        <tr>
+          <td class="p-2"><input type="text" value="${escapeHtml(m.name)}" ${!editable ? 'disabled' : ''} oninput="updateTeamField(${idx}, 'name', this.value)" class="tu-input text-xs" placeholder="الاسم" /></td>
+          <td class="p-2"><input type="text" value="${escapeHtml(m.phone)}" ${!editable ? 'disabled' : ''} oninput="updateTeamField(${idx}, 'phone', this.value)" class="tu-input text-xs" placeholder="05xxxxxxxx" /></td>
+          <td class="p-2"><input type="text" value="${escapeHtml(m.org)}" ${!editable ? 'disabled' : ''} oninput="updateTeamField(${idx}, 'org', this.value)" class="tu-input text-xs" placeholder="الجهة" /></td>
+          <td class="p-2"><input type="text" value="${escapeHtml(m.role)}" ${!editable ? 'disabled' : ''} oninput="updateTeamField(${idx}, 'role', this.value)" class="tu-input text-xs" placeholder="الدور / المهمة" /></td>
+          <td class="p-2 text-center no-print">
+            ${editable && session.general.team.length > 1 ? `<button type="button" onclick="removeTeamMemberRow(${idx})" class="text-red-500 hover:text-red-700 font-bold">×</button>` : ''}
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    window.updateTeamField = (idx, key, val) => {
+      getActiveSession().general.team[idx][key] = val;
+      scheduleCloudSync();
+    };
+    window.addTeamMemberRow = () => {
+      if (!canEditCurrentSession()) return;
+      getActiveSession().general.team.push({ name: '', phone: '', org: '', role: '' });
+      renderTeamTable(getActiveSession(), true);
+      scheduleCloudSync();
+    };
+    window.removeTeamMemberRow = (idx) => {
+      if (!canEditCurrentSession()) return;
+      getActiveSession().general.team.splice(idx, 1);
+      renderTeamTable(getActiveSession(), true);
+      scheduleCloudSync();
+    };
+
+    function renderScopeCheckboxes(session, editable) {
+      const typesBox = document.getElementById('includedTypesBox');
+      typesBox.innerHTML = INCLUDED_TYPES_LIST.map(label => {
+        const checked = session.scope.includedTypes.includes(label);
+        return `
+          <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-medium cursor-pointer transition ${
+            checked ? 'bg-[#3E55A5] text-white border-[#3E55A5]' : 'bg-white text-slate-700 border-slate-200 hover:border-[#3E55A5]'
+          }">
+            <input type="checkbox" class="hidden" ${checked ? 'checked' : ''} ${!editable ? 'disabled' : ''} onchange="toggleScopeArray('includedTypes', '${label}')" />
+            <span>${checked ? '☑' : '⬜'}</span>
+            <span>${label}</span>
+          </label>
+        `;
+      }).join('');
+
+      const elemBox = document.getElementById('includedElementsBox');
+      elemBox.innerHTML = INCLUDED_ELEMENTS_LIST.map(label => {
+        const checked = session.scope.includedElements.includes(label);
+        return `
+          <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-medium cursor-pointer transition ${
+            checked ? 'bg-[#008E76] text-white border-[#008E76]' : 'bg-white text-slate-700 border-slate-200 hover:border-[#008E76]'
+          }">
+            <input type="checkbox" class="hidden" ${checked ? 'checked' : ''} ${!editable ? 'disabled' : ''} onchange="toggleScopeArray('includedElements', '${label}')" />
+            <span>${checked ? '☑' : '⬜'}</span>
+            <span>${label}</span>
+          </label>
+        `;
+      }).join('');
+    }
+
+    window.toggleScopeArray = (arrKey, val) => {
+      if (!canEditCurrentSession()) return;
+      const arr = getActiveSession().scope[arrKey];
+      const idx = arr.indexOf(val);
+      if (idx === -1) arr.push(val);
+      else arr.splice(idx, 1);
+      renderScopeCheckboxes(getActiveSession(), true);
+      scheduleCloudSync();
+    };
+
+    function renderTestCategories(session, editable) {
+      const container = document.getElementById('testCategoriesContainer');
+      container.innerHTML = TEST_CATEGORIES_DEF.map(cat => {
+        const rowsHtml = cat.items.map(item => {
+          const tData = session.tests[item.id] || { status: 'untested', result: '', customGoal: item.goal, customMethod: item.method, images: [] };
+          const meta = STATUS_META[tData.status] || STATUS_META.untested;
+
+          const imagesHtml = (tData.images || []).map((imgObj, imgIdx) => `
+            <div class="relative group border border-slate-200 rounded-lg p-1.5 bg-slate-50 w-28 shrink-0">
+              <img src="${imgObj.dataUrl}" alt="دليل الاختبار" onclick="openPhotoPreviewModal('${item.id}', ${imgIdx})" class="w-full h-16 object-cover rounded cursor-pointer" />
+              <input type="text" value="${escapeHtml(imgObj.caption || '')}" ${!editable ? 'disabled' : ''} oninput="updateTestImageCaption('${item.id}', ${imgIdx}, this.value)" placeholder="وصف الصورة..." class="mt-1 w-full text-[10px] border border-slate-200 rounded px-1 py-0.5 bg-white" />
+              ${editable ? `<button type="button" onclick="removeTestImage('${item.id}', ${imgIdx})" class="no-print absolute -top-1.5 -left-1.5 w-5 h-5 rounded-full bg-red-600 text-white text-[10px] font-bold shadow">×</button>` : ''}
+            </div>
+          `).join('');
+
+          return `
+            <tr class="align-top hover:bg-slate-50/60">
+              <td class="p-3 font-bold text-slate-800 min-w-[160px]">${item.name}</td>
+              <td class="p-3 text-slate-600 min-w-[180px]">
+                ${item.customEditable
+                  ? `<input type="text" value="${escapeHtml(tData.customGoal || '')}" ${!editable ? 'disabled' : ''} oninput="updateTestField('${item.id}', 'customGoal', this.value)" class="tu-input text-xs" placeholder="أدخل هدف الاختبار المخصص..." />`
+                  : item.goal}
+              </td>
+              <td class="p-3 text-slate-600 min-w-[180px]">
+                ${item.customEditable
+                  ? `<input type="text" value="${escapeHtml(tData.customMethod || '')}" ${!editable ? 'disabled' : ''} oninput="updateTestField('${item.id}', 'customMethod', this.value)" class="tu-input text-xs" placeholder="أدخل الطريقة / الأداة..." />`
+                  : item.method}
+              </td>
+              <td class="p-3 min-w-[240px] space-y-2">
+                <textarea rows="2" ${!editable ? 'disabled' : ''} oninput="updateTestField('${item.id}', 'result', this.value)" class="tu-input text-xs" placeholder="سجل النتائج والمخرجات الفعلية...">${escapeHtml(tData.result || '')}</textarea>
+                <div class="flex flex-wrap items-center gap-2">
+                  ${imagesHtml}
+                  ${editable ? `
+                    <label class="no-print cursor-pointer inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-dashed border-[#009FD6] bg-sky-50/50 hover:bg-sky-50 text-[#3E55A5] text-[11px] font-semibold transition">
+                      <span>+ إرفاق صورة</span>
+                      <input type="file" accept="image/*" multiple class="hidden" onchange="handleTestImageUpload(event, '${item.id}')" />
+                    </label>
+                  ` : ''}
+                </div>
+              </td>
+              <td class="p-3 min-w-[140px]">
+                <select ${!editable ? 'disabled' : ''} onchange="updateTestStatus('${item.id}', this.value)" class="w-full rounded-lg border px-2.5 py-1.5 text-xs font-bold ${meta.badge}">
+                  <option value="untested" ${tData.status === 'untested' ? 'selected' : ''}>⬜ لم يختبر</option>
+                  <option value="passed" ${tData.status === 'passed' ? 'selected' : ''}>✅ نجح</option>
+                  <option value="failed" ${tData.status === 'failed' ? 'selected' : ''}>❌ فشل</option>
+                  <option value="partial" ${tData.status === 'partial' ? 'selected' : ''}>⚠️ جزئي</option>
+                  <option value="running" ${tData.status === 'running' ? 'selected' : ''}>🔄 قيد التنفيذ</option>
+                </select>
+              </td>
+            </tr>
+          `;
+        }).join('');
+
+        return `
+          <section class="tu-card overflow-hidden">
+            <div class="bg-slate-50 border-b border-slate-200 px-5 py-3.5 flex items-center justify-between">
+              <h2 class="text-sm sm:text-base font-bold text-[#3E55A5]">${cat.title}</h2>
+              <span class="text-[11px] font-semibold text-slate-500">${cat.items.length} اختبارات</span>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-xs text-right">
+                <thead class="bg-slate-50/70 text-slate-700 border-b border-slate-200">
+                  <tr>
+                    <th class="p-3 font-bold">الاختبار</th>
+                    <th class="p-3 font-bold">الهدف</th>
+                    <th class="p-3 font-bold">الطريقة / الأداة</th>
+                    <th class="p-3 font-bold">النتائج والأدلة المصورة</th>
+                    <th class="p-3 font-bold">الحالة</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">${rowsHtml}</tbody>
+              </table>
+            </div>
+          </section>
+        `;
+      }).join('');
+    }
+
+    window.updateTestField = (testId, key, val) => {
+      getActiveSession().tests[testId][key] = val;
+      scheduleCloudSync();
+    };
+
+    window.updateTestStatus = (testId, status) => {
+      const s = getActiveSession();
+      s.tests[testId].status = status;
+      renderTestCategories(s, canEditCurrentSession());
+      scheduleCloudSync();
+    };
+
+    function compressImageFile(file, maxWidth = 1280, quality = 0.72) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = reject;
+        reader.onload = (e) => {
+          const img = new Image();
+          img.onerror = reject;
+          img.onload = () => {
+            let w = img.width;
+            let h = img.height;
+            if (w > maxWidth) {
+              h = Math.round((h * maxWidth) / w);
+              w = maxWidth;
+            }
+            const canvas = document.createElement('canvas');
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, w, h);
+            resolve(canvas.toDataURL('image/jpeg', quality));
+          };
+          img.src = e.target.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    window.handleTestImageUpload = async function(e, testId) {
+      if (!canEditCurrentSession()) return;
+      const files = Array.from(e.target.files || []);
+      if (!files.length) return;
+      const s = getActiveSession();
+      if (!Array.isArray(s.tests[testId].images)) s.tests[testId].images = [];
+
+      for (const file of files) {
+        try {
+          const compressed = await compressImageFile(file);
+          s.tests[testId].images.push({
+            dataUrl: compressed,
+            caption: file.name.replace(/\.[^/.]+$/, '')
+          });
+        } catch (err) {
+          showNotice('تعذر معالجة الصورة: ' + file.name, true);
+        }
+      }
+      renderTestCategories(s, true);
+      scheduleCloudSync();
+      showNotice(`تم إرفاق ${files.length} صورة للاختبار`);
+    };
+
+    window.updateTestImageCaption = (testId, idx, val) => {
+      getActiveSession().tests[testId].images[idx].caption = val;
+      scheduleCloudSync();
+    };
+
+    window.removeTestImage = (testId, idx) => {
+      if (!canEditCurrentSession()) return;
+      const s = getActiveSession();
+      s.tests[testId].images.splice(idx, 1);
+      renderTestCategories(s, true);
+      scheduleCloudSync();
+    };
+
+    window.openPhotoPreviewModal = (testId, idx) => {
+      const imgObj = getActiveSession().tests[testId]?.images?.[idx];
+      if (!imgObj) return;
+      document.getElementById('photoPreviewImg').src = imgObj.dataUrl;
+      document.getElementById('photoPreviewCaption').textContent = imgObj.caption || 'صورة توثيق الاختبار';
+      document.getElementById('photoPreviewModal').classList.remove('hidden');
+    };
+    window.closePhotoPreviewModal = () => document.getElementById('photoPreviewModal').classList.add('hidden');
+
+    function renderKpisTable(session, editable) {
+      const tbody = document.getElementById('kpisTbody');
+      tbody.innerHTML = session.kpis.map((k, idx) => `
+        <tr>
+          <td class="p-3 font-bold text-slate-800">${k.name}</td>
+          <td class="p-3 text-slate-600">${k.unit}</td>
+          <td class="p-3 text-slate-600 font-medium">${k.target}</td>
+          <td class="p-3">
+            <input type="text" value="${escapeHtml(k.actual)}" ${!editable ? 'disabled' : ''} oninput="updateKpiField(${idx}, 'actual', this.value)" class="tu-input text-xs" placeholder="أدخل القيمة الفعلية" />
+          </td>
+          <td class="p-3">
+            <select ${!editable ? 'disabled' : ''} onchange="updateKpiField(${idx}, 'status', this.value)" class="tu-input text-xs font-semibold">
+              <option value="untested" ${k.status === 'untested' ? 'selected' : ''}>⬜ لم يقس</option>
+              <option value="passed" ${k.status === 'passed' ? 'selected' : ''}>✅ محقق</option>
+              <option value="partial" ${k.status === 'partial' ? 'selected' : ''}>⚠️ قريب من المستهدف</option>
+              <option value="failed" ${k.status === 'failed' ? 'selected' : ''}>❌ غير محقق</option>
+            </select>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    window.updateKpiField = (idx, key, val) => {
+      getActiveSession().kpis[idx][key] = val;
+      scheduleCloudSync();
+    };
+
+    function renderIssuesTable(session, editable) {
+      const tbody = document.getElementById('issuesTbody');
+      tbody.innerHTML = session.issues.map((iss, idx) => `
+        <tr>
+          <td class="p-2"><input type="text" value="${escapeHtml(iss.description)}" ${!editable ? 'disabled' : ''} oninput="updateIssueField(${idx}, 'description', this.value)" class="tu-input text-xs" placeholder="وصف المشكلة..." /></td>
+          <td class="p-2"><input type="text" value="${escapeHtml(iss.action)}" ${!editable ? 'disabled' : ''} oninput="updateIssueField(${idx}, 'action', this.value)" class="tu-input text-xs" placeholder="الإجراء التصحيحي..." /></td>
+          <td class="p-2">
+            <select ${!editable ? 'disabled' : ''} onchange="updateIssueField(${idx}, 'priority', this.value)" class="tu-input text-xs">
+              <option value="" ${!iss.priority ? 'selected' : ''}>-- اختر --</option>
+              <option value="عاجل" ${iss.priority === 'عاجل' ? 'selected' : ''}>عاجل</option>
+              <option value="عالي" ${iss.priority === 'عالي' ? 'selected' : ''}>عالي</option>
+              <option value="متوسط" ${iss.priority === 'متوسط' ? 'selected' : ''}>متوسط</option>
+              <option value="منخفض" ${iss.priority === 'منخفض' ? 'selected' : ''}>منخفض</option>
+            </select>
+          </td>
+          <td class="p-2"><input type="text" value="${escapeHtml(iss.owner)}" ${!editable ? 'disabled' : ''} oninput="updateIssueField(${idx}, 'owner', this.value)" class="tu-input text-xs" placeholder="المسؤول" /></td>
+          <td class="p-2">
+            <select ${!editable ? 'disabled' : ''} onchange="updateIssueField(${idx}, 'status', this.value)" class="tu-input text-xs">
+              <option value="" ${!iss.status ? 'selected' : ''}>-- الحالة --</option>
+              <option value="مفتوحة" ${iss.status === 'مفتوحة' ? 'selected' : ''}>مفتوحة</option>
+              <option value="مغلقة" ${iss.status === 'مغلقة' ? 'selected' : ''}>مغلقة</option>
+            </select>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    window.updateIssueField = (idx, key, val) => {
+      getActiveSession().issues[idx][key] = val;
+      scheduleCloudSync();
+    };
+    window.addIssueRow = () => {
+      if (!canEditCurrentSession()) return;
+      getActiveSession().issues.push({ id: 'iss-' + Date.now(), description: '', action: '', priority: '', owner: '', status: '' });
+      renderIssuesTable(getActiveSession(), true);
+      scheduleCloudSync();
+    };
+
+    function renderSignaturesGrid(session, editable) {
+      const roles = [
+        { roleLabel: 'مسؤول النظام / البنية التحتية', nameKey: 'sysAdminName', sigKey: 'sysAdminSig', adminOnly: false },
+        { roleLabel: 'مدير الاختبار', nameKey: 'testManagerName', sigKey: 'testManagerSig', adminOnly: false },
+        { roleLabel: 'عضو الفريق الأول', nameKey: 'team1Name', sigKey: 'team1Sig', adminOnly: false },
+        { roleLabel: 'مسؤول الأمن السيبراني', nameKey: 'secOfficerName', sigKey: 'secOfficerSig', adminOnly: false },
+        { roleLabel: 'عضو الفريق الثاني', nameKey: 'team2Name', sigKey: 'team2Sig', adminOnly: false },
+        { roleLabel: 'معتمد من: رئيس القسم / المدير المباشر', nameKey: 'approverName', sigKey: 'approverSig', adminOnly: true }
+      ];
+
+      const isAdmin = store.currentUser && store.currentUser.role === 'admin';
+      const grid = document.getElementById('signaturesGrid');
+      grid.innerHTML = roles.map(r => {
+        const allowSign = r.adminOnly ? isAdmin : editable;
+        return `
+          <div class="p-3.5 rounded-xl border border-slate-200 bg-slate-50/50 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-slate-800">${r.roleLabel}</span>
+              ${allowSign ? `<button type="button" onclick="clearSignaturePad('${r.sigKey}')" class="no-print text-[11px] text-red-600 hover:underline">مسح التوقيع</button>` : ''}
+            </div>
+            <input type="text" value="${escapeHtml(session.signatures[r.nameKey] || '')}" ${!allowSign ? 'disabled' : ''}
+              oninput="updateSignatureName('${r.nameKey}', this.value)" class="tu-input text-xs" placeholder="الاسم والمسمى الوظيفي" />
+            <canvas id="canvas_${r.sigKey}" class="sig-canvas"></canvas>
+          </div>
+        `;
+      }).join('');
+
+      roles.forEach(r => {
+        const allowSign = r.adminOnly ? isAdmin : editable;
+        setupSignatureCanvas(`canvas_${r.sigKey}`, r.sigKey, allowSign);
+      });
+    }
+
+    window.updateSignatureName = (key, val) => {
+      getActiveSession().signatures[key] = val;
+      scheduleCloudSync();
+    };
+
+    window.clearSignaturePad = (sigKey) => {
+      const s = getActiveSession();
+      s.signatures[sigKey] = '';
+      const canvas = document.getElementById(`canvas_${sigKey}`);
+      if (canvas) {
+        const ctx = canvas.getContext('2d');
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+      }
+      scheduleCloudSync();
+    };
+
+    function setupSignatureCanvas(canvasId, sigKey, allowSign) {
+      const canvas = document.getElementById(canvasId);
+      if (!canvas) return;
+      canvas.width = canvas.offsetWidth || 320;
+      canvas.height = 90;
+      const ctx = canvas.getContext('2d');
+      ctx.strokeStyle = '#1E293B';
+      ctx.lineWidth = 2;
+      ctx.lineCap = 'round';
+
+      const existing = getActiveSession().signatures[sigKey];
+      if (existing) {
+        const img = new Image();
+        img.onload = () => ctx.drawImage(img, 0, 0);
+        img.src = existing;
+      }
+
+      if (!allowSign) return;
+      let drawing = false;
+      const getPos = (e) => {
+        const rect = canvas.getBoundingClientRect();
+        const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+        const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+        return { x: clientX - rect.left, y: clientY - rect.top };
+      };
+      const start = (e) => {
+        drawing = true;
+        const p = getPos(e);
+        ctx.beginPath();
+        ctx.moveTo(p.x, p.y);
+      };
+      const move = (e) => {
+        if (!drawing) return;
+        e.preventDefault();
+        const p = getPos(e);
+        ctx.lineTo(p.x, p.y);
+        ctx.stroke();
+      };
+      const end = () => {
+        if (!drawing) return;
+        drawing = false;
+        getActiveSession().signatures[sigKey] = canvas.toDataURL('image/png');
+        scheduleCloudSync();
+      };
+
+      canvas.addEventListener('mousedown', start);
+      canvas.addEventListener('mousemove', move);
+      window.addEventListener('mouseup', end);
+      canvas.addEventListener('touchstart', start, { passive: false });
+      canvas.addEventListener('touchmove', move, { passive: false });
+      canvas.addEventListener('touchend', end);
+    }
+
+    // =========================================================
+    // تحديث المؤشرات ولوحة الإحصائيات
+    // =========================================================
+    function updateDashboardAndCounters() {
+      const s = getActiveSession();
+      const allTests = Object.values(s.tests || {});
+      const total = allTests.length;
+      const passed = allTests.filter(t => t.status === 'passed').length;
+      const failed = allTests.filter(t => t.status === 'failed').length;
+      const partial = allTests.filter(t => t.status === 'partial').length;
+      const running = allTests.filter(t => t.status === 'running').length;
+      const untested = allTests.filter(t => t.status === 'untested').length;
+      const executed = total - untested;
+      const completionPct = total ? Math.round((executed / total) * 100) : 0;
+      const passRatePct = executed ? Math.round((passed / executed) * 100) : 0;
+      const totalPhotos = allTests.reduce((acc, t) => acc + (t.images ? t.images.length : 0), 0);
+
+      const passKpi = s.kpis.find(k => k.id === 'passrate');
+      if (passKpi && !passKpi.actualManual) {
+        passKpi.actual = passRatePct + '%';
+      }
+
+      document.getElementById('kpiTotalTests').textContent = total;
+      document.getElementById('kpiPassedTests').textContent = passed;
+      document.getElementById('kpiPartialTests').textContent = `${partial + running}`;
+      document.getElementById('kpiFailedTests').textContent = failed;
+      document.getElementById('kpiCompletionSummary').textContent = `${completionPct}% • ${totalPhotos} صورة`;
+
+      const statusCounts = [
+        { key: 'passed', count: passed },
+        { key: 'partial', count: partial },
+        { key: 'running', count: running },
+        { key: 'failed', count: failed },
+        { key: 'untested', count: untested }
+      ];
+      document.getElementById('dashStatusBreakdown').innerHTML = statusCounts.map(sc => {
+        const meta = STATUS_META[sc.key];
+        const pct = total ? Math.round((sc.count / total) * 100) : 0;
+        return `
+          <div>
+            <div class="flex justify-between text-xs font-semibold mb-1">
+              <span>${meta.label}</span>
+              <span>${sc.count} (${pct}%)</span>
+            </div>
+            <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+              <div class="h-full ${meta.bar}" style="width:${pct}%"></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      document.getElementById('dashCategoryBars').innerHTML = TEST_CATEGORIES_DEF.map(cat => {
+        const cTotal = cat.items.length;
+        const cDone = cat.items.filter(i => s.tests[i.id]?.status !== 'untested').length;
+        const cPass = cat.items.filter(i => s.tests[i.id]?.status === 'passed').length;
+        const pct = cTotal ? Math.round((cDone / cTotal) * 100) : 0;
+        return `
+          <div>
+            <div class="flex justify-between text-xs font-semibold mb-1">
+              <span class="text-slate-800">${cat.title}</span>
+              <span class="text-slate-500">منجز: ${cDone}/${cTotal} | ناجح: ${cPass}</span>
+            </div>
+            <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+              <div class="h-full bg-gradient-to-l from-[#3E55A5] to-[#009FD6]" style="width:${pct}%"></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      document.getElementById('dashKpiList').innerHTML = s.kpis.map(k => `
+        <div class="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 border border-slate-200/70 text-xs">
+          <div>
+            <div class="font-bold text-slate-800">${k.name}</div>
+            <div class="text-[11px] text-slate-500">المستهدف: ${k.target}</div>
+          </div>
+          <div class="font-bold text-[#3E55A5]">${escapeHtml(k.actual || '—')}</div>
+        </div>
+      `).join('');
+
+      const activeIssues = s.issues.filter(i => i.description && i.description.trim());
+      const openIssues = activeIssues.filter(i => i.status !== 'مغلقة').length;
+      const closedIssues = activeIssues.filter(i => i.status === 'مغلقة').length;
+      document.getElementById('dashIssuesSummary').innerHTML = `
+        <div class="grid grid-cols-3 gap-3 text-center">
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+            <div class="text-xs text-slate-500">إجمالي المشاكل</div>
+            <div class="text-xl font-bold text-slate-800 mt-1">${activeIssues.length}</div>
+          </div>
+          <div class="p-3 rounded-xl bg-red-50 border border-red-200">
+            <div class="text-xs text-red-700">مفتوحة</div>
+            <div class="text-xl font-bold text-red-700 mt-1">${openIssues}</div>
+          </div>
+          <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200">
+            <div class="text-xs text-emerald-700">مغلقة</div>
+            <div class="text-xl font-bold text-emerald-700 mt-1">${closedIssues}</div>
+          </div>
+        </div>
+      `;
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function enterWorkspace() {
+      document.getElementById('authScreen').classList.add('hidden');
+      document.getElementById('workspaceApp').classList.remove('hidden');
+      applyLogoToImages();
+      renderUserHeader();
+      renderSessionSelector();
+      renderAllSections();
+      updateDashboardAndCounters();
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      loadLocalStore();
+      initFirebaseIfConfigured();
+      applyLogoToImages();
+      refreshAuthFooterVisibility();
+      if (store.currentUser) {
+        enterWorkspace();
+        if (fbDb) startRealtimeListeners();
+      } else {
+        document.getElementById('authScreen').classList.remove('hidden');
+        document.getElementById('workspaceApp').classList.add('hidden');
+      }
+    });
+  </script>
+</body>
+</html>
