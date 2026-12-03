@@ -2344,8 +2344,14 @@ service cloud.firestore {
       const ok = await initFirebaseIfConfigured();
       if (ok) {
         closeFirebaseModal();
-        showToast("تم حفظ وتفعيل الربط السحابي بنجاح", "success");
-        loadAllSessionsData();
+        // تسجيل الخروج من الجلسة المحلية لإجبار المصادقة عبر Firebase Auth
+        if (!fbAuth.currentUser) {
+          await handleLogout();
+          showToast("تم حفظ الربط السحابي! سجل الدخول الآن بحساب Firebase لتفعيل المزامنة.", "success");
+        } else {
+          showToast("تم حفظ وتفعيل الربط السحابي بنجاح", "success");
+          loadAllSessionsData();
+        }
       } else {
         showToast("تعذر الاتصال بمشروع Firebase. تحقق من البيانات.", "error");
       }
