@@ -101,9 +101,6 @@
         </button>
       </form>
 
-      <div id="authFooterLinks" class="mt-5 pt-4 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs">
-        <button type="button" id="setupFirstAdminLinkBtn" onclick="openSetupFirstAdminModal()" class="text-[#008E76] hover:underline font-semibold">
-          تهيئة أول مدير نظام (Admin)
       <div id="authFooterLinks" class="mt-5 pt-4 border-t border-slate-100 flex flex-wrap items-center justify-center gap-2 text-xs">
         <button type="button" id="setupFirstAdminLinkBtn" onclick="openSetupFirstAdminModal()" class="text-[#008E76] hover:underline font-semibold">
           تهيئة أول مدير نظام (Admin)
@@ -133,7 +130,7 @@
           <button type="button" id="portalManageUsersBtn" onclick="openUsersModal()" class="hidden px-3 py-1.5 rounded-xl bg-[#008E76] hover:bg-[#007561] text-white text-xs font-semibold transition">
             إدارة المستخدمين
           </button>
-          <button type="button" id="portalFirebaseBtn" onclick="openFirebaseConfigModal()" class="hidden px-2.5 py-1.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-600 text-xs font-medium transition">
+          <button type="button" id="portalFirebaseBtn" onclick="openFirebaseConfigModal()" class="hidden px-2.5 py-1.5 rounded-xl bg-slate-100 border border-slate-300 hover:bg-slate-200 text-slate-800 text-xs font-semibold transition">
             إعدادات الربط
           </button>
           <button type="button" onclick="handleLogout()" class="px-2.5 py-1.5 rounded-xl border border-red-200 hover:bg-red-50 text-red-600 text-xs font-semibold transition">
@@ -246,7 +243,7 @@
           <button type="button" id="manageUsersBtn" onclick="openUsersModal()" class="hidden px-3 py-1.5 rounded-xl bg-[#008E76] hover:bg-[#007561] text-white text-xs font-semibold transition">
             إدارة المستخدمين
           </button>
-          <button type="button" id="workspaceFirebaseBtn" onclick="openFirebaseConfigModal()" class="hidden px-2.5 py-1.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-600 text-xs font-medium transition" title="إعدادات Firebase">
+          <button type="button" id="workspaceFirebaseBtn" onclick="openFirebaseConfigModal()" class="hidden px-2.5 py-1.5 rounded-xl bg-slate-100 border border-slate-300 hover:bg-slate-200 text-slate-800 text-xs font-semibold transition" title="إعدادات Firebase">
             إعدادات الربط
           </button>
           <button type="button" onclick="handleLogout()" class="px-2.5 py-1.5 rounded-xl border border-red-200 hover:bg-red-50 text-red-600 text-xs font-semibold transition">
@@ -805,13 +802,7 @@
     } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
     // إعداد افتراضي اختياري (يمكن تعبئته من داخل واجهة إعدادات Firebase)
-    const DEFAULT_FIREBASE_CONFIG = {
-  apiKey: "AIzaSyAxKIDTliZmrzQ8S2vFuJ7KMs2s543encw",
-  authDomain: "bcp-taibah-test.firebaseapp.com",
-  projectId: "bcp-taibah-test",
-  storageBucket: "bcp-taibah-test.firebasestorage.app",
-  messagingSenderId: "154147029834",
-  appId: "1:154147029834:web:21df2e13fcff88149bf7b3"};
+    const DEFAULT_FIREBASE_CONFIG = null;
 
     let fbApp = null;
     let fbAuth = null;
@@ -1597,6 +1588,10 @@
 
     // إعدادات Firebase
     window.openFirebaseConfigModal = () => {
+      if (!store.currentUser || store.currentUser.role !== 'admin') {
+        showNotice('هذه الخاصية متاحة لمدير النظام (Admin) فقط', true);
+        return;
+      }
       const ta = document.getElementById('firebaseConfigTextarea');
       ta.value = store.firebaseConfig ? JSON.stringify(store.firebaseConfig, null, 2) : '';
       document.getElementById('firebaseConfigModal').classList.remove('hidden');
@@ -1604,10 +1599,17 @@
     window.closeFirebaseConfigModal = () => document.getElementById('firebaseConfigModal').classList.add('hidden');
 
     window.saveFirebaseConfig = () => {
+      if (!store.currentUser || store.currentUser.role !== 'admin') return;
       const raw = document.getElementById('firebaseConfigTextarea').value.trim();
       if (!raw) return;
       try {
-        const cleaned = raw.replace(/^const\s+\w+\s*=\s*/, '').replace(/;$/, '');
+        // دعم لصق كائن JSON أو كود JS القادم مباشرة من لوحة Firebase
+        let cleaned = raw
+          .replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, '')
+          .replace(/^[\s\S]*?const\s+\w+\s*=\s*/, '')
+          .replace(/;[\s\S]*$/, '')
+          .trim();
+        cleaned = cleaned.replace(/([{,]\s*)([a-zA-Z0-9_]+)\s*:/g, '$1"$2":').replace(/'/g, '"');
         const parsed = JSON.parse(cleaned);
         if (!parsed.apiKey || !parsed.projectId) {
           throw new Error('يجب أن يحتوي الكود على apiKey و projectId');
@@ -1615,11 +1617,14 @@
         store.firebaseConfig = parsed;
         persistStore();
         fbApp = null;
-        initFirebaseIfConfigured();
+        fbAuth = null;
+        fbDb = null;
+        const ok = initFirebaseIfConfigured();
+        if (ok) startRealtimeListeners();
         closeFirebaseConfigModal();
         showNotice('تم حفظ إعدادات Firebase وتفعيل الربط بنجاح');
       } catch (err) {
-        showNotice('صيغة JSON غير صحيحة: ' + err.message, true);
+        showNotice('صيغة الإعدادات غير صحيحة: ' + err.message, true);
       }
     };
 
