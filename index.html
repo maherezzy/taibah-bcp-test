@@ -1336,36 +1336,54 @@ service cloud.firestore {
 
       try {
         if (isCloudActive && fbAuth && fbDb) {
-          const cred = await signInWithEmailAndPassword(fbAuth, emailInput, passwordInput);
-          const uid = cred.user.uid;
-          const fallbackProfile = {
-            uid,
-            name: emailInput.split("@")[0] || "مدير النظام",
-            email: emailInput,
-            role: "admin",
-            active: true
-          };
-          localStorage.setItem(STORAGE_KEYS.ADMIN_INITIALIZED, "true");
-          refreshSetupAdminVisibility();
-
           try {
-            const uDoc = await getDoc(doc(fbDb, "bcp_users", uid));
-            if (uDoc.exists()) {
-              const profile = uDoc.data();
-              if (profile.active === false) {
-                await signOut(fbAuth);
-                throw new Error("هذا الحساب موقوف. تواصل مع مدير النظام.");
+            const cred = await signInWithEmailAndPassword(fbAuth, emailInput, passwordInput);
+            const uid = cred.user.uid;
+            const fallbackProfile = {
+              uid,
+              name: emailInput.split("@")[0] || "مستخدم النظام",
+              email: emailInput,
+              role: "tester",
+              active: true
+            };
+            localStorage.setItem(STORAGE_KEYS.ADMIN_INITIALIZED, "true");
+            refreshSetupAdminVisibility();
+
+            try {
+              const uDoc = await getDoc(doc(fbDb, "bcp_users", uid));
+              if (uDoc.exists()) {
+                const profile = uDoc.data();
+                if (profile.active === false) {
+                  await signOut(fbAuth);
+                  throw new Error("هذا الحساب موقوف. تواصل مع مدير النظام.");
+                }
+                completeLoginSuccess({ uid, ...profile });
+              } else {
+                const qSnap = await getDocs(collection(fbDb, "bcp_users"));
+                let matchedByEmail = null;
+                qSnap.forEach(d => {
+                  const data = d.data();
+                  if ((data.email || "").toLowerCase() === emailInput) {
+                    matchedByEmail = data;
+                  }
+                });
+                const initialProfile = matchedByEmail
+                  ? { ...matchedByEmail, uid, email: emailInput }
+                  : fallbackProfile;
+                await setDoc(doc(fbDb, "bcp_users", uid), initialProfile, { merge: true });
+                completeLoginSuccess(initialProfile);
               }
-              completeLoginSuccess({ uid, ...profile });
-            } else {
-              await setDoc(doc(fbDb, "bcp_users", uid), fallbackProfile, { merge: true });
+            } catch (docErr) {
+              if (docErr.message && docErr.message.includes("موقوف")) throw docErr;
               completeLoginSuccess(fallbackProfile);
             }
-          } catch (docErr) {
-            if (docErr.message && docErr.message.includes("موقوف")) throw docErr;
-            completeLoginSuccess(fallbackProfile);
+            return;
+          } catch (authErr) {
+            if (authErr.code === "auth/invalid-credential" || authErr.code === "auth/user-not-found" || authErr.code === "auth/wrong-password") {
+              throw new Error("بيانات الدخول السحابية غير صحيحة (تأكد من إنشاء حساب المستخدم في Firebase Authentication وتطابق البريد وكلمة المرور).");
+            }
+            throw authErr;
           }
-          return;
         }
 
         const users = getLocalUsers();
@@ -2475,6 +2493,21 @@ service cloud.firestore {
       showToast(newPass ? "تم تحديث بيانات المستخدم وكلمة المرور بنجاح" : "تم تحديث بيانات المستخدم بنجاح", "success");
     };
 
+    async function provisionFirebaseAuthUser(email, password) {
+      const cfg = getActiveFirebaseConfig();
+      if (!cfg) return null;
+      const secondaryName = `secondary_auth_${Date.now()}`;
+      const secondaryApp = initializeApp(cfg, secondaryName);
+      const secondaryAuth = getAuth(secondaryApp);
+      try {
+        const cred = await createUserWithEmailAndPassword(secondaryAuth, email, password);
+        await signOut(secondaryAuth).catch(() => {});
+        return cred.user.uid;
+      } finally {
+        await deleteApp(secondaryApp).catch(() => {});
+      }
+    }
+
     window.deleteManagedUser = async (uid) => {
       if (currentUser && currentUser.uid === uid) {
         showToast("لا يمكنك حذف الحساب النشط حالياً", "error");
@@ -2505,7 +2538,22 @@ service cloud.firestore {
       saveLocalUsers(users);
 
       if (isCloudActive && fbDb) {
-        await setDoc(doc(fbDb, "bcp_users", newUser.uid), { name, email, role, active: true }).catch(() => {});
+        try {
+          let targetUid = newUser.uid;
+          try {
+            const authUid = await provisionFirebaseAuthUser(email, pass);
+            if (authUid) targetUid = authUid;
+          } catch (authCreateErr) {
+            if (authCreateErr.code === "auth/email-already-in-use") {
+              showToast("البريد مسجل مسبقاً في Firebase Auth، تم ربط الملف التعريفي في Firestore", "info");
+            } else {
+              showToast("تنبيه Firebase Auth: " + authCreateErr.message, "error");
+            }
+          }
+          await setDoc(doc(fbDb, "bcp_users", targetUid), { name, email, role, active: true }, { merge: true });
+        } catch (err) {
+          showToast("تعذر حفظ المستخدم في السحابة: " + err.message, "error");
+        }
       }
 
       document.getElementById("newUserName").value = "";
