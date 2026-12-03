@@ -173,7 +173,7 @@
           <div class="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between">
             <span id="portalSystemsCount" class="text-xs font-semibold text-slate-500">0 جلسات مسجلة</span>
             <span class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#3E55A5] group-hover:bg-[#314488] text-white text-xs font-bold transition">
-              <span>الدخول للنموذج</span>
+              <span>عرض الاختبارات</span>
               <span>←</span>
             </span>
           </div>
@@ -198,11 +198,34 @@
           <div class="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between">
             <span id="portalDcCount" class="text-xs font-semibold text-slate-500">0 جلسات مسجلة</span>
             <span class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#008E76] group-hover:bg-[#007561] text-white text-xs font-bold transition">
-              <span>الدخول للنموذج</span>
+              <span>عرض الاختبارات</span>
               <span>←</span>
             </span>
           </div>
         </div>
+      </div>
+
+      <!-- =========================================================
+           شبكة عرض جميع الاختبارات كمربعات (Cards Grid) عند اختيار القسم
+      ========================================================= -->
+      <div id="portalSessionsGridSection" class="hidden mt-8 pt-6 border-t border-slate-200/80 space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-3 bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
+          <div class="flex items-center gap-3">
+            <button type="button" onclick="closeSessionsGrid()" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition">
+              → رجوع للنماذج
+            </button>
+            <div>
+              <h2 id="sessionsGridTitle" class="text-base sm:text-lg font-bold text-slate-900">قائمة الاختبارات المسجلة</h2>
+              <p id="sessionsGridSub" class="text-xs text-slate-500">اختر بطاقة الاختبار للدخول وتعبئة البيانات أو أضف اختباراً جديداً</p>
+            </div>
+          </div>
+          <button type="button" id="gridAddNewExamBtn" onclick="openNewSessionModal()" class="px-4 py-2.5 rounded-xl bg-[#3E55A5] hover:bg-[#314488] text-white text-xs font-bold shadow-xs transition flex items-center gap-1.5">
+            <span class="text-base leading-none">+</span>
+            <span>إضافة اختبار جديد</span>
+          </button>
+        </div>
+
+        <div id="sessionsCardsContainer" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5"></div>
       </div>
     </main>
   </div>
@@ -230,7 +253,7 @@
         <!-- وسط: التبويبات الرئيسية -->
         <nav class="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200/70">
           <button type="button" onclick="backToPortalSelector()" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-700 hover:bg-white hover:text-[#3E55A5] transition ml-1 border-l border-slate-200">
-            ⇄ تبديل الاختبار
+            ⇄ قائمة الاختبارات
           </button>
           <button type="button" id="tabFormBtn" onclick="switchMainView('form')" class="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-[#3E55A5] text-white shadow-xs transition">
             نموذج الاختبار
@@ -262,14 +285,14 @@
           <div class="flex flex-wrap items-center gap-2">
             <label class="text-xs font-semibold text-slate-600">الجلسة:</label>
             <select id="sessionSelect" onchange="selectSession(this.value)" class="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-800 focus:outline-none focus:border-[#3E55A5]"></select>
-            <button type="button" id="newSessionBtn" onclick="createNewSessionPrompt()" class="px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 hover:border-[#3E55A5] text-[#3E55A5] text-xs font-semibold transition">
-              + جلسة جديدة
+            <button type="button" id="newSessionBtn" onclick="openNewSessionModal()" class="px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 hover:border-[#3E55A5] text-[#3E55A5] text-xs font-semibold transition">
+              + إضافة اختبار جديد
             </button>
             <button type="button" id="toggleLockBtn" onclick="toggleSessionLock()" class="hidden px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-semibold transition">
               قفل / فتح الجلسة
             </button>
-            <button type="button" id="deleteSessionBtn" onclick="openDeleteSessionModal()" class="hidden px-2.5 py-1.5 rounded-lg bg-white border border-red-200 hover:bg-red-50 text-red-600 text-xs font-semibold transition">
-              حذف الجلسة
+            <button type="button" id="deleteSessionBtn" onclick="openDeleteSessionModal()" class="px-2.5 py-1.5 rounded-lg bg-red-50 border border-red-200 hover:bg-red-100 text-red-600 text-xs font-semibold transition">
+              🗑 حذف الجلسة
             </button>
             <span id="lockStateBadge" class="hidden px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 border border-amber-300">
               الجلسة مقفلة للاعتماد
@@ -830,6 +853,34 @@ service cloud.firestore {
           نعم، حذف نهائي
         </button>
       </div>
+    </div>
+  </div>
+
+  <!-- 6. نافذة إضافة اختبار جديد (تحديد اسم النظام / الجلسة والدخول المباشر) -->
+  <div id="newSessionModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-slate-200">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3 mb-4">
+        <h3 id="newSessionModalTitle" class="text-base font-bold text-[#3E55A5]">إضافة اختبار جديد</h3>
+        <button type="button" onclick="closeNewSessionModal()" class="text-slate-400 hover:text-slate-600 text-lg font-bold">×</button>
+      </div>
+      <form onsubmit="submitNewSessionModal(event)" class="space-y-4">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1.5">اسم النظام / عنوان الاختبار <span class="text-red-500">*</span></label>
+          <input id="newSessionSystemName" type="text" required placeholder="مثال: نظام البوابة الإلكترونية / نظام الموارد البشرية / مركز البيانات الرئيسي" class="tu-input" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1.5">تاريخ الاختبار</label>
+          <input id="newSessionDateInput" type="date" required class="tu-input" />
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeNewSessionModal()" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50">
+            إلغاء
+          </button>
+          <button type="submit" id="newSessionSubmitBtn" class="px-4 py-2 rounded-xl bg-[#3E55A5] hover:bg-[#314488] text-white text-xs font-bold">
+            إنشاء والدخول للاختبار ←
+          </button>
+        </div>
+      </form>
     </div>
   </div>
 
@@ -1490,7 +1541,7 @@ service cloud.firestore {
       document.getElementById("manageUsersBtn").classList.toggle("hidden", !isAdmin);
       document.getElementById("workspaceFirebaseBtn").classList.toggle("hidden", !isAdmin);
       document.getElementById("toggleLockBtn").classList.toggle("hidden", !isAdmin);
-      document.getElementById("deleteSessionBtn").classList.toggle("hidden", !isAdmin);
+      document.getElementById("deleteSessionBtn").classList.toggle("hidden", user.role === "viewer");
       document.getElementById("uploadLogoLabel").classList.toggle("hidden", !isAdmin);
 
       loadAllLocalSessions();
@@ -1498,23 +1549,273 @@ service cloud.firestore {
         startCloudListeners();
       }
       updatePortalCounts();
+      if (!document.getElementById("portalSessionsGridSection").classList.contains("hidden")) {
+        renderSessionsGrid();
+      }
     }
 
-    window.handleLogout = async function () {
-      if (isCloudActive && fbAuth) {
-        try { await signOut(fbAuth); } catch (e) {}
-      }
-      if (unsubSysSessions) unsubSysSessions();
-      if (unsubDcSessions) unsubDcSessions();
-      if (unsubUsers) unsubUsers();
-      if (unsubSettings) unsubSettings();
+    window.selectExamType = function (type) {
+      activePortal = type;
+      const gridSection = document.getElementById("portalSessionsGridSection");
+      const titleEl = document.getElementById("sessionsGridTitle");
+      const subEl = document.getElementById("sessionsGridSub");
+      const addBtn = document.getElementById("gridAddNewExamBtn");
 
-      currentUser = null;
-      localStorage.removeItem(STORAGE_KEYS.LOCAL_AUTH);
-      document.getElementById("workspaceApp").classList.add("hidden");
+      if (type === "systems") {
+        titleEl.textContent = "اختبارات الأنظمة الموحدة لخدمات استمرارية الأعمال";
+        titleEl.className = "text-base sm:text-lg font-bold text-[#3E55A5]";
+        subEl.textContent = "جميع الأنظمة المختبرة وحالة اكتمالها (7 مجالات • 38 اختبار)";
+        addBtn.className = "px-4 py-2.5 rounded-xl bg-[#3E55A5] hover:bg-[#314488] text-white text-xs font-bold shadow-xs transition flex items-center gap-1.5";
+      } else {
+        titleEl.textContent = "اختبارات مركز البيانات الشاملة (Code: 039)";
+        titleEl.className = "text-base sm:text-lg font-bold text-[#008E76]";
+        subEl.textContent = "جميع جلسات تقييم مركز البيانات وحالة اكتمالها (13 قسماً • 84 بنداً)";
+        addBtn.className = "px-4 py-2.5 rounded-xl bg-[#008E76] hover:bg-[#007561] text-white text-xs font-bold shadow-xs transition flex items-center gap-1.5";
+      }
+
+      addBtn.classList.toggle("hidden", currentUser?.role === "viewer");
+      gridSection.classList.remove("hidden");
+      renderSessionsGrid();
+      gridSection.scrollIntoView({ behavior: "smooth", block: "start" });
+    };
+
+    window.closeSessionsGrid = function () {
+      document.getElementById("portalSessionsGridSection").classList.add("hidden");
+    };
+
+    function getSessionSummaryStats(type, sess) {
+      if (type === "systems") {
+        let total = 0, passed = 0, tested = 0;
+        SYSTEM_CATEGORIES.forEach((cat) => {
+          cat.tests.forEach((t) => {
+            total++;
+            const st = sess.results?.[t.code]?.status || "untested";
+            if (st === "passed") passed++;
+            if (st !== "untested") tested++;
+          });
+        });
+        const pct = total ? Math.round((passed / total) * 100) : 0;
+        const isComplete = (total > 0 && passed === total) || sess.summary?.overallVerdict === "ناجح بالكامل" || sess.locked;
+        const statusLabel = isComplete ? "✅ مكتمل" : tested > 0 ? "🔄 قيد التنفيذ (غير مكتمل)" : "⬜ لم يبدأ بعد";
+        const statusBadge = isComplete
+          ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+          : tested > 0
+          ? "bg-amber-50 text-amber-700 border-amber-200"
+          : "bg-slate-100 text-slate-600 border-slate-200";
+        return {
+          total,
+          done: passed,
+          pct,
+          isComplete,
+          statusLabel,
+          statusBadge,
+          date: sess.general?.testDate || new Date(sess.updatedAt || Date.now()).toISOString().slice(0, 10)
+        };
+      } else {
+        let total = 0, completed = 0, tested = 0;
+        DC_CATEGORIES.forEach((cat) => {
+          const sec = sess.sections?.[cat.id];
+          cat.items.forEach((_, i) => {
+            total++;
+            const st = sec?.items?.[i]?.status || "untested";
+            if (st === "completed") completed++;
+            if (st !== "untested") tested++;
+          });
+        });
+        const pct = total ? Math.round((completed / total) * 100) : 0;
+        const isComplete = (total > 0 && completed === total) || sess.locked;
+        const statusLabel = isComplete ? "✅ مكتمل" : tested > 0 ? "🔄 قيد التنفيذ (غير مكتمل)" : "⬜ لم يبدأ بعد";
+        const statusBadge = isComplete
+          ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+          : tested > 0
+          ? "bg-amber-50 text-amber-700 border-amber-200"
+          : "bg-slate-100 text-slate-600 border-slate-200";
+        return {
+          total,
+          done: completed,
+          pct,
+          isComplete,
+          statusLabel,
+          statusBadge,
+          date: sess.meta?.assessmentDate || new Date(sess.updatedAt || Date.now()).toISOString().slice(0, 10)
+        };
+      }
+    }
+
+    function renderSessionsGrid() {
+      const container = document.getElementById("sessionsCardsContainer");
+      if (!container) return;
+      const map = activePortal === "systems" ? sessionsMap : dcSessionsMap;
+      const list = Object.values(map).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+      const isSystems = activePortal === "systems";
+      const accentBorder = isSystems ? "hover:border-[#3E55A5]" : "hover:border-[#008E76]";
+      const accentBar = isSystems ? "bg-[#3E55A5]" : "bg-[#008E76]";
+      const accentText = isSystems ? "text-[#3E55A5]" : "text-[#008E76]";
+
+      const cardsHtml = list
+        .map((sess) => {
+          const stats = getSessionSummaryStats(activePortal, sess);
+          const canDelete = currentUser && currentUser.role !== "viewer" && (!sess.locked || currentUser.role === "admin");
+          return `
+            <div onclick="enterSessionWorkspace('${activePortal}', '${sess.id}')" class="group cursor-pointer bg-white rounded-2xl border-2 border-slate-200 ${accentBorder} p-5 shadow-xs hover:shadow-md transition-all flex flex-col justify-between relative">
+              <div>
+                <div class="flex items-start justify-between gap-2 mb-3">
+                  <span class="px-2.5 py-1 rounded-full text-[11px] font-bold border ${stats.statusBadge}">
+                    ${stats.statusLabel}
+                  </span>
+                  <div class="flex items-center gap-1.5">
+                    <span class="text-[11px] font-medium text-slate-400">${escapeHtml(stats.date)}</span>
+                    ${
+                      canDelete
+                        ? `<button type="button" onclick="event.stopPropagation(); promptDeleteSpecificSession('${activePortal}', '${sess.id}')" title="حذف الاختبار" class="w-6 h-6 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 text-xs font-bold flex items-center justify-center transition">🗑</button>`
+                        : ""
+                    }
+                  </div>
+                </div>
+
+                <h3 class="text-sm sm:text-base font-bold text-slate-900 group-hover:${accentText} transition line-clamp-2">
+                  ${escapeHtml(sess.title || "اختبار بدون عنوان")}
+                </h3>
+                <p class="text-xs text-slate-500 mt-1">
+                  ${isSystems ? escapeHtml(sess.general?.environment || "البيئة التشغيلية") : "رقم التقرير: " + escapeHtml(sess.meta?.reportNumber || "039")}
+                </p>
+              </div>
+
+              <div class="mt-5 pt-3.5 border-t border-slate-100 space-y-2">
+                <div class="flex items-center justify-between text-xs font-semibold">
+                  <span class="text-slate-600">نسبة الاكتمال (${stats.done}/${stats.total})</span>
+                  <span class="${accentText} font-bold">${stats.pct}%</span>
+                </div>
+                <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                  <div class="h-full ${stats.isComplete ? "bg-emerald-500" : accentBar} transition-all" style="width:${stats.pct}%"></div>
+                </div>
+                <div class="pt-1 flex items-center justify-end">
+                  <span class="text-xs font-bold ${accentText} group-hover:underline">فتح نموذج الاختبار ←</span>
+                </div>
+              </div>
+            </div>
+          `;
+        })
+        .join("");
+
+      const addCardHtml =
+        currentUser?.role !== "viewer"
+          ? `
+          <div onclick="openNewSessionModal()" class="cursor-pointer rounded-2xl border-2 border-dashed border-slate-300 hover:border-[#3E55A5] bg-slate-50/70 hover:bg-white p-6 flex flex-col items-center justify-center text-center min-h-[210px] transition-all group">
+            <div class="w-12 h-12 rounded-2xl ${isSystems ? "bg-[#3E55A5]/10 text-[#3E55A5]" : "bg-[#008E76]/10 text-[#008E76]"} flex items-center justify-center text-2xl font-bold mb-3 group-hover:scale-110 transition">
+              +
+            </div>
+            <div class="text-sm font-bold text-slate-800">إضافة اختبار جديد</div>
+            <p class="text-xs text-slate-500 mt-1 max-w-[210px]">أنشئ اختباراً جديداً وحدد اسم النظام للدخول إليه مباشرة</p>
+          </div>
+        `
+          : "";
+
+      container.innerHTML = cardsHtml + addCardHtml;
+    }
+
+    window.enterSessionWorkspace = function (type, sessionId) {
+      activePortal = type;
+      if (type === "systems") {
+        currentSessionId = sessionId;
+      } else {
+        currentDcSessionId = sessionId;
+      }
+
       document.getElementById("portalSelectScreen").classList.add("hidden");
-      document.getElementById("authScreen").classList.remove("hidden");
-      refreshSetupAdminVisibility();
+      document.getElementById("workspaceApp").classList.remove("hidden");
+
+      if (type === "systems") {
+        document.getElementById("workspaceSubTitle").textContent = "قسم استمرارية الأعمال التقنية";
+        document.getElementById("reportDeptSub").textContent = "قسم استمرارية الأعمال التقنية";
+        document.getElementById("reportMainTitle").textContent = "نموذج اختبار الأنظمة الموحد لخدمات استمرارية الأعمال";
+        document.getElementById("kpiLabel1").textContent = "إجمالي الاختبارات";
+        document.getElementById("kpiLabel2").textContent = "✅ نجح";
+        document.getElementById("kpiLabel3").textContent = "⚠️ جزئي / 🔄 جاري";
+        document.getElementById("kpiLabel4").textContent = "❌ فشل";
+      } else {
+        document.getElementById("workspaceSubTitle").textContent = "عمادة تقنية المعلومات والتحول الرقمي";
+        document.getElementById("reportDeptSub").textContent = "عمادة تقنية المعلومات والتحول الرقمي • Code: 039";
+        document.getElementById("reportMainTitle").textContent = "نموذج الاختبار الشامل لمركز البيانات (Data Center Assessment)";
+        document.getElementById("kpiLabel1").textContent = "إجمالي البنود (13 قسماً)";
+        document.getElementById("kpiLabel2").textContent = "☑ مكتمل";
+        document.getElementById("kpiLabel3").textContent = "⬜ لم يختبر";
+        document.getElementById("kpiLabel4").textContent = "☒ غير مكتمل";
+      }
+
+      switchMainView("form");
+      renderActiveWorkspace();
+    };
+
+    window.backToPortalSelector = function () {
+      document.getElementById("workspaceApp").classList.add("hidden");
+      document.getElementById("portalSelectScreen").classList.remove("hidden");
+      updatePortalCounts();
+      document.getElementById("portalSessionsGridSection").classList.remove("hidden");
+      renderSessionsGrid();
+    };
+
+    window.openNewSessionModal = function () {
+      if (currentUser?.role === "viewer") return;
+      const modal = document.getElementById("newSessionModal");
+      const titleEl = document.getElementById("newSessionModalTitle");
+      const nameInput = document.getElementById("newSessionSystemName");
+      const dateInput = document.getElementById("newSessionDateInput");
+      const submitBtn = document.getElementById("newSessionSubmitBtn");
+
+      const isSystems = activePortal === "systems";
+      titleEl.textContent = isSystems ? "إضافة اختبار نظام جديد" : "إضافة تقييم مركز بيانات جديد";
+      titleEl.className = `text-base font-bold ${isSystems ? "text-[#3E55A5]" : "text-[#008E76]"}`;
+      submitBtn.className = `px-4 py-2 rounded-xl ${isSystems ? "bg-[#3E55A5] hover:bg-[#314488]" : "bg-[#008E76] hover:bg-[#007561]"} text-white text-xs font-bold`;
+
+      nameInput.value = "";
+      dateInput.value = new Date().toISOString().slice(0, 10);
+      modal.classList.remove("hidden");
+      setTimeout(() => nameInput.focus(), 50);
+    };
+
+    window.closeNewSessionModal = function () {
+      document.getElementById("newSessionModal").classList.add("hidden");
+    };
+
+    window.submitNewSessionModal = function (e) {
+      e.preventDefault();
+      if (currentUser?.role === "viewer") return;
+      const sysName = document.getElementById("newSessionSystemName").value.trim();
+      const testDate = document.getElementById("newSessionDateInput").value;
+      if (!sysName) return;
+
+      closeNewSessionModal();
+
+      if (activePortal === "systems") {
+        const s = createEmptySystemsSession(sysName);
+        if (testDate) s.general.testDate = testDate;
+        sessionsMap[s.id] = s;
+        currentSessionId = s.id;
+        persistCurrentSession();
+        updatePortalCounts();
+        enterSessionWorkspace("systems", s.id);
+      } else {
+        const s = createEmptyDcSession(sysName);
+        if (testDate) s.meta.assessmentDate = testDate;
+        dcSessionsMap[s.id] = s;
+        currentDcSessionId = s.id;
+        persistCurrentSession();
+        updatePortalCounts();
+        enterSessionWorkspace("datacenter", s.id);
+      }
+
+      showToast(`تم إنشاء "${sysName}" والدخول إلى الاختبار`);
+    };
+
+    window.promptDeleteSpecificSession = function (type, sessionId) {
+      activePortal = type;
+      if (type === "systems") {
+        currentSessionId = sessionId;
+      } else {
+        currentDcSessionId = sessionId;
+      }
+      openDeleteSessionModal();
     };
 
     // =========================================================
@@ -1916,6 +2217,7 @@ service cloud.firestore {
       const sess = map[activeId];
       document.getElementById("lockStateBadge").classList.toggle("hidden", !sess?.locked);
       document.getElementById("newSessionBtn").classList.toggle("hidden", currentUser?.role === "viewer");
+      document.getElementById("deleteSessionBtn").classList.toggle("hidden", currentUser?.role === "viewer");
     }
 
     window.selectSession = function (id) {
@@ -1957,9 +2259,13 @@ service cloud.firestore {
     };
 
     window.openDeleteSessionModal = function () {
-      if (currentUser?.role !== "admin") return;
+      if (!currentUser || currentUser.role === "viewer") return;
       const sess = activePortal === "systems" ? sessionsMap[currentSessionId] : dcSessionsMap[currentDcSessionId];
       if (!sess) return;
+      if (sess.locked && currentUser.role !== "admin") {
+        showToast("لا يمكن حذف جلسة مقفلة إلا بواسطة مدير النظام", true);
+        return;
+      }
       document.getElementById("deleteSessionTargetName").textContent = sess.title || sess.id;
       document.getElementById("deleteSessionModal").classList.remove("hidden");
     };
@@ -1969,12 +2275,13 @@ service cloud.firestore {
     };
 
     window.confirmDeleteCurrentSession = async function () {
-      if (currentUser?.role !== "admin") return;
+      if (!currentUser || currentUser.role === "viewer") return;
       closeDeleteSessionModal();
 
       if (activePortal === "systems") {
         const targetId = currentSessionId;
         if (!targetId || !sessionsMap[targetId]) return;
+        if (sessionsMap[targetId].locked && currentUser.role !== "admin") return;
         delete sessionsMap[targetId];
 
         if (isCloudActive && fbDb) {
@@ -1997,6 +2304,7 @@ service cloud.firestore {
       } else {
         const targetId = currentDcSessionId;
         if (!targetId || !dcSessionsMap[targetId]) return;
+        if (dcSessionsMap[targetId].locked && currentUser.role !== "admin") return;
         delete dcSessionsMap[targetId];
 
         if (isCloudActive && fbDb) {
@@ -2019,6 +2327,9 @@ service cloud.firestore {
       }
 
       updatePortalCounts();
+      if (!document.getElementById("portalSessionsGridSection").classList.contains("hidden")) {
+        renderSessionsGrid();
+      }
       renderActiveWorkspace();
       showToast("تم حذف الجلسة بنجاح");
     };
