@@ -816,10 +816,25 @@ service cloud.firestore {
   <!-- ========================================================= -->
   <script type="module">
     import { initializeApp, getApps, deleteApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-    import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+    import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, updatePassword, signOut, onAuthStateChanged, setPersistence, browserLocalPersistence } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
     import { getFirestore, collection, doc, setDoc, getDoc, getDocs, deleteDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
-    const DEFAULT_FIREBASE_CONFIG = null;
+    const DEFAULT_FIREBASE_CONFIG = {
+      apiKey: "AIzaSyAxKIDTliZmrzQ8S2vFuJ7KMs2s543encw",
+      authDomain: "bcp-taibah-test.firebaseapp.com",
+      projectId: "bcp-taibah-test",
+      storageBucket: "bcp-taibah-test.firebasestorage.app",
+      messagingSenderId: "154147029834",
+      appId: "1:154147029834:web:21df2e13fcff88149bf7b3",
+      measurementId: "G-KFTBMGG9B7"
+    };
+
+    const BUILTIN_ADMIN = {
+      username: "admin",
+      email: "admin@taibahu.edu.sa",
+      defaultPass: "123456",
+      name: "مدير استمرارية الأعمال"
+    };
 
     const DEFAULT_UNIVERSITY_LOGO = "data:image/svg+xml;utf8," + encodeURIComponent(`
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 200" width="680" height="200">
@@ -1181,6 +1196,7 @@ service cloud.firestore {
         }
         fbApp = initializeApp(cfg);
         fbAuth = getAuth(fbApp);
+        await setPersistence(fbAuth, browserLocalPersistence).catch(() => {});
         fbDb = getFirestore(fbApp);
         isCloudActive = true;
         updateCloudBadge(true);
@@ -1235,9 +1251,30 @@ service cloud.firestore {
         showToast("صيغة إعدادات Firebase غير صحيحة. تأكد من وجود apiKey و projectId.", "error");
         return;
       }
+      const prevUser = currentUser;
       localStorage.setItem(STORAGE_KEYS.FB_CONFIG, JSON.stringify(parsed));
       await initFirebaseIfConfigured();
       closeFirebaseModal();
+
+      if (isCloudActive && fbDb && prevUser) {
+        try {
+          await setDoc(doc(fbDb, "bcp_users", prevUser.uid || generateId("usr")), {
+            name: prevUser.name,
+            email: prevUser.email,
+            role: prevUser.role || "admin",
+            active: true
+          }, { merge: true });
+          localStorage.setItem(STORAGE_KEYS.ADMIN_INITIALIZED, "true");
+          showToast("تم حفظ الربط السحابي وتثبيته تلقائياً لحساب المدير", "success");
+          loadAllSessionsData();
+          return;
+        } catch (err) {
+          showToast("تم حفظ إعدادات الربط السحابي؛ يرجى تسجيل الدخول بحساب Firebase.", "info");
+          await handleLogout();
+          return;
+        }
+      }
+
       showToast("تم حفظ إعدادات الربط السحابي. يرجى تسجيل الدخول بحساب Firebase.", "success");
       await handleLogout();
     };
@@ -1306,7 +1343,8 @@ service cloud.firestore {
           localStorage.setItem(STORAGE_KEYS.ADMIN_INITIALIZED, "true");
           refreshSetupAdminVisibility();
           closeFirstAdminModal();
-          showToast("تم إنشاء حساب المدير السحابي بنجاح", "success");
+          completeLoginSuccess({ uid: cred.user.uid, ...profile });
+          showToast("تم إنشاء حساب المدير السحابي وتسجيل الدخول تلقائياً", "success");
           return;
         } catch (err) {
           showToast("تعذر إنشاء الحساب السحابي: " + err.message, "error");
@@ -1326,7 +1364,7 @@ service cloud.firestore {
 
     window.handleLogin = async (e) => {
       e.preventDefault();
-      const emailInput = document.getElementById("loginEmail").value.trim().toLowerCase();
+      let rawLogin = document.getElementById("loginEmail").value.trim().toLowerCase();
       const passwordInput = document.getElementById("loginPassword").value;
       const errBox = document.getElementById("loginErrorMsg");
       const btn = document.getElementById("loginSubmitBtn");
@@ -1334,16 +1372,39 @@ service cloud.firestore {
       btn.disabled = true;
       btn.textContent = "جاري التحقق...";
 
+      const emailInput = rawLogin === BUILTIN_ADMIN.username ? BUILTIN_ADMIN.email : rawLogin;
+
       try {
         if (isCloudActive && fbAuth && fbDb) {
           try {
-            const cred = await signInWithEmailAndPassword(fbAuth, emailInput, passwordInput);
+            let cred;
+            try {
+              cred = await signInWithEmailAndPassword(fbAuth, emailInput, passwordInput);
+            } catch (signInErr) {
+              if (
+                emailInput === BUILTIN_ADMIN.email &&
+                passwordInput === BUILTIN_ADMIN.defaultPass &&
+                (signInErr.code === "auth/invalid-credential" || signInErr.code === "auth/user-not-found")
+              ) {
+                cred = await createUserWithEmailAndPassword(fbAuth, BUILTIN_ADMIN.email, BUILTIN_ADMIN.defaultPass);
+                await setDoc(doc(fbDb, "bcp_users", cred.user.uid), {
+                  name: BUILTIN_ADMIN.name,
+                  email: BUILTIN_ADMIN.email,
+                  username: BUILTIN_ADMIN.username,
+                  role: "admin",
+                  active: true
+                }, { merge: true });
+              } else {
+                throw signInErr;
+              }
+            }
+
             const uid = cred.user.uid;
             const fallbackProfile = {
               uid,
-              name: emailInput.split("@")[0] || "مستخدم النظام",
+              name: emailInput === BUILTIN_ADMIN.email ? BUILTIN_ADMIN.name : (emailInput.split("@")[0] || "مدير النظام"),
               email: emailInput,
-              role: "tester",
+              role: "admin",
               active: true
             };
             localStorage.setItem(STORAGE_KEYS.ADMIN_INITIALIZED, "true");
@@ -1380,16 +1441,32 @@ service cloud.firestore {
             return;
           } catch (authErr) {
             if (authErr.code === "auth/invalid-credential" || authErr.code === "auth/user-not-found" || authErr.code === "auth/wrong-password") {
-              throw new Error("بيانات الدخول السحابية غير صحيحة (تأكد من إنشاء حساب المستخدم في Firebase Authentication وتطابق البريد وكلمة المرور).");
+              throw new Error("بيانات الدخول غير صحيحة. تأكد من اسم المستخدم/البريد وكلمة المرور.");
             }
             throw authErr;
           }
         }
 
-        const users = getLocalUsers();
-        const found = users.find(u => u.email.toLowerCase() === emailInput && u.password === passwordInput);
+        let users = getLocalUsers();
+        if (!users.some(u => u.email.toLowerCase() === BUILTIN_ADMIN.email)) {
+          users.push({
+            uid: "admin_default",
+            name: BUILTIN_ADMIN.name,
+            email: BUILTIN_ADMIN.email,
+            username: BUILTIN_ADMIN.username,
+            password: BUILTIN_ADMIN.defaultPass,
+            role: "admin",
+            active: true
+          });
+          saveLocalUsers(users);
+        }
+
+        const found = users.find(u =>
+          (u.email.toLowerCase() === emailInput || (u.username && u.username.toLowerCase() === rawLogin)) &&
+          u.password === passwordInput
+        );
         if (!found) {
-          throw new Error("بيانات الدخول غير صحيحة، أو قم بتهيئة أول مدير نظام أولاً.");
+          throw new Error("بيانات الدخول غير صحيحة.");
         }
         if (found.active === false) {
           throw new Error("هذا الحساب موقوف حالياً.");
@@ -1411,6 +1488,9 @@ service cloud.firestore {
       currentUser = user;
       if (user.role === "admin") {
         localStorage.setItem(STORAGE_KEYS.ADMIN_INITIALIZED, "true");
+      }
+      if (!isCloudActive) {
+        localStorage.setItem(STORAGE_KEYS.LOCAL_AUTH, JSON.stringify(user));
       }
       refreshSetupAdminVisibility();
       document.getElementById("loginScreen").classList.add("hidden");
@@ -1448,7 +1528,7 @@ service cloud.firestore {
         refreshSetupAdminVisibility();
 
         if (isCloudActive && fbAuth) {
-          signOut(fbAuth).catch(() => {});
+          await signOut(fbAuth).catch(() => {});
         }
       } catch (e) {
         document.getElementById("loginScreen").classList.remove("hidden");
@@ -2475,6 +2555,11 @@ service cloud.firestore {
 
       if (isCloudActive && fbDb) {
         try {
+          if (newPass && fbAuth?.currentUser && (fbAuth.currentUser.uid === uid || fbAuth.currentUser.email?.toLowerCase() === email)) {
+            await updatePassword(fbAuth.currentUser, newPass).catch(err => {
+              showToast("ملاحظة لتغيير كلمة مرور السحابة: " + err.message, "info");
+            });
+          }
           const cloudPayload = {
             name,
             email,
@@ -2567,6 +2652,7 @@ service cloud.firestore {
       const savedLogo = localStorage.getItem(STORAGE_KEYS.LOGO);
       applyUniversityLogo(savedLogo || DEFAULT_UNIVERSITY_LOGO);
 
+      localStorage.setItem(STORAGE_KEYS.ADMIN_INITIALIZED, "true");
       await initFirebaseIfConfigured();
       refreshSetupAdminVisibility();
 
