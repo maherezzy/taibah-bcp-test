@@ -811,6 +811,22 @@ service cloud.firestore {
   <!-- مدخل مخفي لرفع الشعار -->
   <input id="logoFileInput" type="file" accept="image/*" class="hidden" onchange="handleLogoFileSelected(event)" />
 
+  <!-- مدخل مخفي لرفع صور الشواهد لبنود اختبار الأنظمة -->
+  <input id="sysEvidenceImageInput" type="file" accept="image/*" multiple class="hidden" onchange="handleSysEvidenceImageSelected(event)" />
+
+  <!-- نافذة معاينة الصورة بحجم كامل -->
+  <div id="imagePreviewModal" onclick="closeImagePreviewModal()" class="fixed inset-0 z-[130] hidden bg-slate-900/80 backdrop-blur-xs flex items-center justify-center p-4">
+    <div onclick="event.stopPropagation()" class="relative max-w-4xl w-full bg-white rounded-3xl p-4 shadow-2xl border border-slate-200 space-y-3">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+        <span id="imagePreviewTitle" class="text-xs font-black text-slate-800">معاينة شاهد الاختبار</span>
+        <button type="button" onclick="closeImagePreviewModal()" class="text-slate-500 hover:text-red-600 text-xl font-bold px-2 cursor-pointer">×</button>
+      </div>
+      <div class="flex justify-center bg-slate-100 rounded-2xl p-2 max-h-[75vh] overflow-auto">
+        <img id="imagePreviewFullImg" src="" alt="معاينة الصورة" class="max-h-[70vh] object-contain rounded-xl" />
+      </div>
+    </div>
+  </div>
+
   <!-- ========================================================= -->
   <!-- البرمجة الكاملة للنظام                                     -->
   <!-- ========================================================= -->
@@ -1044,439 +1060,298 @@ service cloud.firestore {
     let activeDcSessionId = null;
     let unsubSys = null, unsubDc = null;
     let cachedManagedUsers = [];
+    let currentEvidenceUploadKey = null;
 
     function showToast(msg, type = "info") {
       const box = document.getElementById("toastBox");
+      if (!box) return;
       box.textContent = msg;
       box.className = "fixed bottom-5 left-5 z-[120] max-w-md rounded-xl px-5 py-3.5 text-sm font-bold text-white shadow-2xl transition-all";
-      if (type === "success") box.classList.add("bg-emerald-600");
-      else if (type === "error") box.classList.add("bg-red-600");
-      else box.classList.add("bg-[#3b5bdb]");
+      if (type === "error") box.classList.add("bg-red-600");
+      else if (type === "success") box.classList.add("bg-emerald-600");
+      else box.classList.add("bg-slate-800");
       box.classList.remove("hidden");
-      clearTimeout(window.__toastTimer);
-      window.__toastTimer = setTimeout(() => box.classList.add("hidden"), 4000);
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => box.classList.add("hidden"), 4000);
     }
 
     function escapeHtml(str) {
-      if (!str) return "";
+      if (str === null || str === undefined) return "";
       return String(str)
         .replace(/&/g, "&amp;")
         .replace(/</g, "&lt;")
         .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;");
-    }
-
-    function todayISO() {
-      return new Date().toISOString().split("T")[0];
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
     }
 
     function generateId(prefix = "id") {
-      return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+      return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
     }
 
     function applyUniversityLogo(dataUrl) {
-      const src = dataUrl || DEFAULT_UNIVERSITY_LOGO;
+      const url = dataUrl || DEFAULT_UNIVERSITY_LOGO;
       ["loginLogoImg", "portalLogoImg", "sysReportLogo", "dcReportLogo"].forEach(id => {
         const el = document.getElementById(id);
-        if (el) el.src = src;
+        if (el) el.src = url;
       });
     }
 
     window.triggerLogoUpload = () => {
-      document.getElementById("logoFileInput").click();
+      const input = document.getElementById("logoFileInput");
+      if (input) input.click();
     };
 
-    window.handleLogoFileSelected = async (e) => {
+    window.handleLogoFileSelected = (e) => {
       const file = e.target.files?.[0];
+      e.target.value = "";
       if (!file) return;
-      if (file.size > 1.5 * 1024 * 1024) {
-        showToast("حجم الشعار كبير، يُفضل أن يكون أقل من 1.5 ميجابايت", "error");
-        return;
-      }
       const reader = new FileReader();
       reader.onload = async () => {
-        const base64 = reader.result;
-        localStorage.setItem(STORAGE_KEYS.LOGO, base64);
-        applyUniversityLogo(base64);
+        const dataUrl = reader.result;
+        localStorage.setItem(STORAGE_KEYS.LOGO, dataUrl);
+        applyUniversityLogo(dataUrl);
         if (isCloudActive && fbDb) {
-          try {
-            await setDoc(doc(fbDb, "bcp_settings", "branding"), { logoDataUrl: base64, updatedAt: Date.now() }, { merge: true });
-          } catch (err) {}
+          await setDoc(doc(fbDb, "bcp_settings", "branding"), { logoUrl: dataUrl }, { merge: true }).catch(() => {});
         }
         showToast("تم تحديث شعار جامعة طيبة بنجاح", "success");
       };
       reader.readAsDataURL(file);
-      e.target.value = "";
+    };
+
+    function getLocalUsers() {
+      let users = [];
+      try {
+        users = JSON.parse(localStorage.getItem(STORAGE_KEYS.LOCAL_USERS) || "[]");
+      } catch (e) {
+        users = [];
+      }
+      if (!users.some(u => u.email?.toLowerCase() === BUILTIN_ADMIN.email)) {
+        users.unshift({
+          uid: "usr_builtin_admin",
+          name: BUILTIN_ADMIN.name,
+          email: BUILTIN_ADMIN.email,
+          password: BUILTIN_ADMIN.defaultPass,
+          role: "admin",
+          active: true
+        });
+        localStorage.setItem(STORAGE_KEYS.LOCAL_USERS, JSON.stringify(users));
+      }
+      return users;
+    }
+
+    function saveLocalUsers(users) {
+      localStorage.setItem(STORAGE_KEYS.LOCAL_USERS, JSON.stringify(users));
+    }
+
+    function refreshSetupAdminVisibility() {
+      const box = document.getElementById("firstAdminSetupBox");
+      if (!box) return;
+      const isInitialized = localStorage.getItem(STORAGE_KEYS.ADMIN_INITIALIZED) === "true";
+      if (isInitialized || getLocalUsers().length > 0) box.classList.add("hidden");
+      else box.classList.remove("hidden");
+    }
+
+    window.openFirstAdminModal = () => document.getElementById("firstAdminModal").classList.remove("hidden");
+    window.closeFirstAdminModal = () => document.getElementById("firstAdminModal").classList.add("hidden");
+
+    window.submitFirstAdminSetup = async () => {
+      const name = document.getElementById("setupAdminName").value.trim() || BUILTIN_ADMIN.name;
+      const email = document.getElementById("setupAdminEmail").value.trim().toLowerCase();
+      const pass = document.getElementById("setupAdminPass").value;
+      if (!email || pass.length < 6) {
+        showToast("يرجى إدخال بريد إلكتروني صحيح وكلمة مرور من 6 أحرف على الأقل", "error");
+        return;
+      }
+      const adminUser = { uid: generateId("admin"), name, email, password: pass, role: "admin", active: true };
+      const users = getLocalUsers();
+      users.push(adminUser);
+      saveLocalUsers(users);
+      localStorage.setItem(STORAGE_KEYS.ADMIN_INITIALIZED, "true");
+      refreshSetupAdminVisibility();
+      closeFirstAdminModal();
+      completeLoginSuccess(adminUser);
     };
 
     function getActiveFirebaseConfig() {
-      const saved = localStorage.getItem(STORAGE_KEYS.FB_CONFIG);
-      if (saved) {
-        try {
-          const parsed = JSON.parse(saved);
+      try {
+        const raw = localStorage.getItem(STORAGE_KEYS.FB_CONFIG);
+        if (raw) {
+          const parsed = JSON.parse(raw);
           if (parsed && parsed.apiKey && parsed.projectId) return parsed;
-        } catch (e) {}
-      }
-      if (DEFAULT_FIREBASE_CONFIG && DEFAULT_FIREBASE_CONFIG.apiKey && DEFAULT_FIREBASE_CONFIG.projectId) {
-        return DEFAULT_FIREBASE_CONFIG;
-      }
-      return null;
+        }
+      } catch (e) {}
+      return DEFAULT_FIREBASE_CONFIG;
     }
 
-    function parseFirebaseConfigText(rawText) {
-      if (!rawText || typeof rawText !== "string") return null;
-      const cleaned = rawText
-        .replace(/[“”]/g, '"')
-        .replace(/[‘’]/g, "'")
-        .trim();
-
-      if (!cleaned) return null;
-
-      const extractField = (key) => {
-        const regex = new RegExp(`(?:["']?${key}["']?)\\s*:\\s*["']([^"']+)["']`, "i");
-        const match = cleaned.match(regex);
-        return match ? match[1].trim() : "";
-      };
-
-      const apiKey = extractField("apiKey");
-      const projectId = extractField("projectId");
-      if (apiKey && projectId) {
-        const cfg = {
-          apiKey,
-          authDomain: extractField("authDomain") || `${projectId}.firebaseapp.com`,
-          projectId,
-          storageBucket: extractField("storageBucket") || `${projectId}.appspot.com`,
-          messagingSenderId: extractField("messagingSenderId") || "",
-          appId: extractField("appId") || ""
-        };
-        const measurementId = extractField("measurementId");
-        if (measurementId) cfg.measurementId = measurementId;
-        return cfg;
+    function parseFirebaseConfigText(text) {
+      if (!text || typeof text !== "string") return null;
+      const keys = ["apiKey", "authDomain", "projectId", "storageBucket", "messagingSenderId", "appId", "measurementId"];
+      const cfg = {};
+      for (const k of keys) {
+        const regex = new RegExp(`["']?${k}["']?\\s*[:=]\\s*["'\`]([^"'\`\\s,}]+)["'\`]`, "i");
+        const m = text.match(regex);
+        if (m && m[1]) cfg[k] = m[1].trim();
       }
-
+      if (cfg.apiKey && cfg.projectId) return cfg;
       try {
-        let jsonCandidate = cleaned
-          .replace(/^(?:const|let|var)\s+firebaseConfig\s*=\s*/i, "")
-          .replace(/;\s*$/, "")
-          .trim();
-        const braceStart = jsonCandidate.indexOf("{");
-        const braceEnd = jsonCandidate.lastIndexOf("}");
-        if (braceStart !== -1 && braceEnd !== -1) {
-          jsonCandidate = jsonCandidate.slice(braceStart, braceEnd + 1);
-        }
-        jsonCandidate = jsonCandidate
-          .replace(/([{,]\s*)([a-zA-Z0-9_]+)\s*:/g, '$1"$2":')
-          .replace(/'([^']*)'/g, '"$1"')
-          .replace(/,\s*([}\]])/g, "$1");
-        const parsed = JSON.parse(jsonCandidate);
-        if (parsed && typeof parsed.apiKey === "string" && parsed.apiKey.trim() && typeof parsed.projectId === "string" && parsed.projectId.trim()) {
-          return {
-            ...parsed,
-            apiKey: parsed.apiKey.trim(),
-            projectId: parsed.projectId.trim()
-          };
-        }
-      } catch (e) {
-        console.warn("Firebase config parse fallback failed:", e);
-      }
-
+        const parsed = JSON.parse(text);
+        if (parsed.apiKey && parsed.projectId) return parsed;
+      } catch (e) {}
       return null;
     }
 
     async function initFirebaseIfConfigured() {
       const cfg = getActiveFirebaseConfig();
-      if (!cfg) {
+      const badge = document.getElementById("cloudStatusBadge");
+      if (!cfg || !cfg.apiKey || !cfg.projectId) {
         isCloudActive = false;
-        updateCloudBadge(false);
-        return;
+        if (badge) badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-500"></span> وضع محلي`;
+        return false;
       }
       try {
-        for (const app of getApps()) {
-          await deleteApp(app);
+        if (getApps().length > 0) {
+          await Promise.all(getApps().map(app => deleteApp(app).catch(() => {})));
         }
         fbApp = initializeApp(cfg);
         fbAuth = getAuth(fbApp);
         await setPersistence(fbAuth, browserLocalPersistence).catch(() => {});
         fbDb = getFirestore(fbApp);
         isCloudActive = true;
-        updateCloudBadge(true);
-
-        try {
-          const brandSnap = await getDoc(doc(fbDb, "bcp_settings", "branding"));
-          if (brandSnap.exists() && brandSnap.data().logoDataUrl) {
-            localStorage.setItem(STORAGE_KEYS.LOGO, brandSnap.data().logoDataUrl);
-            applyUniversityLogo(brandSnap.data().logoDataUrl);
-          }
-        } catch (e) {}
+        if (badge) badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500"></span> متصل بالسحابة (${escapeHtml(cfg.projectId)})`;
+        return true;
       } catch (err) {
-        console.error("Firebase init error:", err);
         isCloudActive = false;
-        updateCloudBadge(false);
-        showToast("تعذر الاتصال بـ Firebase، تم التحويل للوضع المحلي", "error");
-      }
-    }
-
-    function updateCloudBadge(cloud) {
-      const badge = document.getElementById("cloudStatusBadge");
-      if (!badge) return;
-      if (cloud) {
-        badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500"></span> متصل سحابياً (Firebase)`;
-        badge.className = "inline-flex items-center gap-1 font-bold text-emerald-700";
-      } else {
-        badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-500"></span> وضع محلي`;
-        badge.className = "inline-flex items-center gap-1 font-bold text-amber-700";
+        if (badge) badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-red-500"></span> تعذر الاتصال بالسحابة`;
+        return false;
       }
     }
 
     window.openFirebaseModal = () => {
       const cfg = getActiveFirebaseConfig();
-      document.getElementById("firebaseConfigInput").value = cfg ? JSON.stringify(cfg, null, 2) : "";
+      const input = document.getElementById("firebaseConfigInput");
+      if (input && cfg) {
+        input.value = `const firebaseConfig = ${JSON.stringify(cfg, null, 2)};`;
+      }
       document.getElementById("firebaseModal").classList.remove("hidden");
     };
 
-    window.closeFirebaseModal = () => {
-      document.getElementById("firebaseModal").classList.add("hidden");
-    };
-
-    window.copyFirestoreRules = () => {
-      const rules = `rules_version = '2';\nservice cloud.firestore {\n  match /databases/{database}/documents {\n    match /{document=**} {\n      allow read, write: if request.auth != null;\n    }\n  }\n}`;
-      navigator.clipboard?.writeText(rules);
-      showToast("تم نسخ قواعد Firestore Rules", "success");
-    };
+    window.closeFirebaseModal = () => document.getElementById("firebaseModal").classList.add("hidden");
 
     window.saveFirebaseConfigFromModal = async () => {
       const raw = document.getElementById("firebaseConfigInput").value;
-      const parsed = parseFirebaseConfigText(raw);
-      if (!parsed || !parsed.apiKey || !parsed.projectId) {
+      const cfg = parseFirebaseConfigText(raw);
+      if (!cfg) {
         showToast("صيغة إعدادات Firebase غير صحيحة. تأكد من وجود apiKey و projectId.", "error");
         return;
       }
-      const prevUser = currentUser;
-      localStorage.setItem(STORAGE_KEYS.FB_CONFIG, JSON.stringify(parsed));
-      await initFirebaseIfConfigured();
+      localStorage.setItem(STORAGE_KEYS.FB_CONFIG, JSON.stringify(cfg));
       closeFirebaseModal();
-
-      if (isCloudActive && fbDb && prevUser) {
-        try {
-          await setDoc(doc(fbDb, "bcp_users", prevUser.uid || generateId("usr")), {
-            name: prevUser.name,
-            email: prevUser.email,
-            role: prevUser.role || "admin",
-            active: true
-          }, { merge: true });
-          localStorage.setItem(STORAGE_KEYS.ADMIN_INITIALIZED, "true");
-          showToast("تم حفظ الربط السحابي وتثبيته تلقائياً لحساب المدير", "success");
-          loadAllSessionsData();
-          return;
-        } catch (err) {
-          showToast("تم حفظ إعدادات الربط السحابي؛ يرجى تسجيل الدخول بحساب Firebase.", "info");
-          await handleLogout();
-          return;
-        }
+      const ok = await initFirebaseIfConfigured();
+      if (ok) {
+        showToast("تم حفظ وتفعيل الربط السحابي بنجاح", "success");
+        startRealtimeSync();
+      } else {
+        showToast("تعذر تهيئة الاتصال السحابي", "error");
       }
-
-      showToast("تم حفظ إعدادات الربط السحابي. يرجى تسجيل الدخول بحساب Firebase.", "success");
-      await handleLogout();
     };
 
     window.disconnectFirebaseConfig = async () => {
-      localStorage.removeItem(STORAGE_KEYS.FB_CONFIG);
+      localStorage.setItem(STORAGE_KEYS.FB_CONFIG, JSON.stringify({ disabled: true }));
+      isCloudActive = false;
+      fbAuth = null;
+      fbDb = null;
       if (unsubSys) { unsubSys(); unsubSys = null; }
       if (unsubDc) { unsubDc(); unsubDc = null; }
-      for (const app of getApps()) {
-        await deleteApp(app).catch(() => {});
-      }
-      fbApp = null; fbAuth = null; fbDb = null; isCloudActive = false;
-      updateCloudBadge(false);
+      const badge = document.getElementById("cloudStatusBadge");
+      if (badge) badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-500"></span> وضع محلي`;
       closeFirebaseModal();
       showToast("تم فصل الربط السحابي والعودة للوضع المحلي", "info");
     };
 
-    function getLocalUsers() {
-      try {
-        return JSON.parse(localStorage.getItem(STORAGE_KEYS.LOCAL_USERS) || "[]");
-      } catch (e) { return []; }
-    }
-
-    function saveLocalUsers(users) {
-      localStorage.setItem(STORAGE_KEYS.LOCAL_USERS, JSON.stringify(users));
-      if (users.some(u => u.role === "admin")) {
-        localStorage.setItem(STORAGE_KEYS.ADMIN_INITIALIZED, "true");
-        refreshSetupAdminVisibility();
-      }
-    }
-
-    function refreshSetupAdminVisibility() {
-      const box = document.getElementById("firstAdminSetupBox");
-      if (!box) return;
-      const isInit = localStorage.getItem(STORAGE_KEYS.ADMIN_INITIALIZED) === "true" ||
-                     getLocalUsers().some(u => u.role === "admin");
-      if (isInit) {
-        box.classList.add("hidden");
-      } else {
-        box.classList.remove("hidden");
-      }
-    }
-
-    window.openFirstAdminModal = () => {
-      document.getElementById("firstAdminModal").classList.remove("hidden");
-    };
-
-    window.closeFirstAdminModal = () => {
-      document.getElementById("firstAdminModal").classList.add("hidden");
-    };
-
-    window.submitFirstAdminSetup = async () => {
-      const name = document.getElementById("setupAdminName").value.trim() || "مدير النظام";
-      const email = document.getElementById("setupAdminEmail").value.trim().toLowerCase();
-      const pass = document.getElementById("setupAdminPass").value;
-      if (!email || pass.length < 6) {
-        showToast("يرجى إدخال بريد إلكتروني صحيح وكلمة مرور (6 أحرف على الأقل)", "error");
-        return;
-      }
-
-      if (isCloudActive && fbAuth && fbDb) {
-        try {
-          const cred = await createUserWithEmailAndPassword(fbAuth, email, pass);
-          const profile = { name, email, role: "admin", active: true };
-          await setDoc(doc(fbDb, "bcp_users", cred.user.uid), profile);
-          localStorage.setItem(STORAGE_KEYS.ADMIN_INITIALIZED, "true");
-          refreshSetupAdminVisibility();
-          closeFirstAdminModal();
-          completeLoginSuccess({ uid: cred.user.uid, ...profile });
-          showToast("تم إنشاء حساب المدير السحابي وتسجيل الدخول تلقائياً", "success");
-          return;
-        } catch (err) {
-          showToast("تعذر إنشاء الحساب السحابي: " + err.message, "error");
-          return;
-        }
-      }
-
-      const users = getLocalUsers();
-      const newAdmin = { uid: generateId("admin"), name, email, password: pass, role: "admin", active: true };
-      users.push(newAdmin);
-      saveLocalUsers(users);
-      localStorage.setItem(STORAGE_KEYS.LOCAL_AUTH, JSON.stringify(newAdmin));
-      closeFirstAdminModal();
-      completeLoginSuccess(newAdmin);
-      showToast("تم إنشاء حساب المدير المحلي وتسجيل الدخول", "success");
+    window.copyFirestoreRules = () => {
+      const rules = `rules_version = '2';\nservice cloud.firestore {\n  match /databases/{database}/documents {\n    match /{document=**} {\n      allow read, write: if request.auth != null;\n    }\n  }\n}`;
+      const ta = document.createElement("textarea");
+      ta.value = rules;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand("copy");
+      document.body.removeChild(ta);
+      showToast("تم نسخ قواعد Firestore Rules بنجاح", "success");
     };
 
     window.handleLogin = async (e) => {
       e.preventDefault();
-      let rawLogin = document.getElementById("loginEmail").value.trim().toLowerCase();
-      const passwordInput = document.getElementById("loginPassword").value;
+      const rawIdentifier = document.getElementById("loginEmail").value.trim().toLowerCase();
+      const password = document.getElementById("loginPassword").value;
       const errBox = document.getElementById("loginErrorMsg");
       const btn = document.getElementById("loginSubmitBtn");
       errBox.classList.add("hidden");
-      btn.disabled = true;
-      btn.textContent = "جاري التحقق...";
 
-      const emailInput = rawLogin === BUILTIN_ADMIN.username ? BUILTIN_ADMIN.email : rawLogin;
+      const email = rawIdentifier === BUILTIN_ADMIN.username ? BUILTIN_ADMIN.email : rawIdentifier;
+      btn.disabled = true;
+      btn.textContent = "جاري التحقق والدخول...";
 
       try {
-        if (isCloudActive && fbAuth && fbDb) {
+        if (isCloudActive && fbAuth) {
           try {
-            let cred;
-            try {
-              cred = await signInWithEmailAndPassword(fbAuth, emailInput, passwordInput);
-            } catch (signInErr) {
-              if (
-                emailInput === BUILTIN_ADMIN.email &&
-                passwordInput === BUILTIN_ADMIN.defaultPass &&
-                (signInErr.code === "auth/invalid-credential" || signInErr.code === "auth/user-not-found")
-              ) {
-                cred = await createUserWithEmailAndPassword(fbAuth, BUILTIN_ADMIN.email, BUILTIN_ADMIN.defaultPass);
-                await setDoc(doc(fbDb, "bcp_users", cred.user.uid), {
-                  name: BUILTIN_ADMIN.name,
-                  email: BUILTIN_ADMIN.email,
-                  username: BUILTIN_ADMIN.username,
-                  role: "admin",
-                  active: true
-                }, { merge: true });
-              } else {
-                throw signInErr;
-              }
-            }
-
-            const uid = cred.user.uid;
-            const fallbackProfile = {
-              uid,
-              name: emailInput === BUILTIN_ADMIN.email ? BUILTIN_ADMIN.name : (emailInput.split("@")[0] || "مدير النظام"),
-              email: emailInput,
-              role: "admin",
+            const cred = await signInWithEmailAndPassword(fbAuth, email, password);
+            let profile = {
+              uid: cred.user.uid,
+              name: email === BUILTIN_ADMIN.email ? BUILTIN_ADMIN.name : email.split("@")[0],
+              email,
+              role: email === BUILTIN_ADMIN.email ? "admin" : "tester",
               active: true
             };
-            localStorage.setItem(STORAGE_KEYS.ADMIN_INITIALIZED, "true");
-            refreshSetupAdminVisibility();
-
             try {
-              const uDoc = await getDoc(doc(fbDb, "bcp_users", uid));
+              const uDoc = await getDoc(doc(fbDb, "bcp_users", cred.user.uid));
               if (uDoc.exists()) {
-                const profile = uDoc.data();
-                if (profile.active === false) {
-                  await signOut(fbAuth);
-                  throw new Error("هذا الحساب موقوف. تواصل مع مدير النظام.");
-                }
-                completeLoginSuccess({ uid, ...profile });
+                profile = { uid: cred.user.uid, ...uDoc.data() };
               } else {
-                const qSnap = await getDocs(collection(fbDb, "bcp_users"));
-                let matchedByEmail = null;
-                qSnap.forEach(d => {
-                  const data = d.data();
-                  if ((data.email || "").toLowerCase() === emailInput) {
-                    matchedByEmail = data;
-                  }
-                });
-                const initialProfile = matchedByEmail
-                  ? { ...matchedByEmail, uid, email: emailInput }
-                  : fallbackProfile;
-                await setDoc(doc(fbDb, "bcp_users", uid), initialProfile, { merge: true });
-                completeLoginSuccess(initialProfile);
+                await setDoc(doc(fbDb, "bcp_users", cred.user.uid), profile, { merge: true }).catch(() => {});
               }
-            } catch (docErr) {
-              if (docErr.message && docErr.message.includes("موقوف")) throw docErr;
-              completeLoginSuccess(fallbackProfile);
+            } catch (e) {}
+            if (profile.active === false) {
+              await signOut(fbAuth);
+              throw new Error("تم إيقاف هذا الحساب من قبل مدير النظام.");
             }
+            completeLoginSuccess(profile);
             return;
-          } catch (authErr) {
-            if (authErr.code === "auth/invalid-credential" || authErr.code === "auth/user-not-found" || authErr.code === "auth/wrong-password") {
-              throw new Error("بيانات الدخول غير صحيحة. تأكد من اسم المستخدم/البريد وكلمة المرور.");
+          } catch (fbErr) {
+            if (fbErr.code === "auth/user-not-found" || fbErr.code === "auth/invalid-credential") {
+              const localMatch = getLocalUsers().find(u => u.email.toLowerCase() === email && u.password === password && u.active !== false);
+              if (localMatch) {
+                try {
+                  const newCred = await createUserWithEmailAndPassword(fbAuth, email, password);
+                  const syncedProfile = { uid: newCred.user.uid, name: localMatch.name, email, role: localMatch.role, active: true };
+                  await setDoc(doc(fbDb, "bcp_users", newCred.user.uid), syncedProfile, { merge: true }).catch(() => {});
+                  completeLoginSuccess(syncedProfile);
+                  return;
+                } catch (createErr) {
+                  if (email === BUILTIN_ADMIN.email && password === BUILTIN_ADMIN.defaultPass) {
+                    completeLoginSuccess(localMatch);
+                    return;
+                  }
+                  throw fbErr;
+                }
+              }
             }
-            throw authErr;
+            throw fbErr;
           }
         }
 
-        let users = getLocalUsers();
-        if (!users.some(u => u.email.toLowerCase() === BUILTIN_ADMIN.email)) {
-          users.push({
-            uid: "admin_default",
-            name: BUILTIN_ADMIN.name,
-            email: BUILTIN_ADMIN.email,
-            username: BUILTIN_ADMIN.username,
-            password: BUILTIN_ADMIN.defaultPass,
-            role: "admin",
-            active: true
-          });
-          saveLocalUsers(users);
-        }
-
-        const found = users.find(u =>
-          (u.email.toLowerCase() === emailInput || (u.username && u.username.toLowerCase() === rawLogin)) &&
-          u.password === passwordInput
-        );
+        const localUsers = getLocalUsers();
+        const found = localUsers.find(u => u.email.toLowerCase() === email && u.password === password);
         if (!found) {
-          throw new Error("بيانات الدخول غير صحيحة.");
+          throw new Error("بيانات الدخول غير صحيحة. تأكد من اسم المستخدم وكلمة المرور.");
         }
         if (found.active === false) {
           throw new Error("هذا الحساب موقوف حالياً.");
         }
         localStorage.setItem(STORAGE_KEYS.LOCAL_AUTH, JSON.stringify(found));
-        localStorage.setItem(STORAGE_KEYS.ADMIN_INITIALIZED, "true");
-        refreshSetupAdminVisibility();
         completeLoginSuccess(found);
       } catch (err) {
-        errBox.textContent = err.message || "فشل تسجيل الدخول";
+        errBox.textContent = err.message || "تعذر تسجيل الدخول";
         errBox.classList.remove("hidden");
       } finally {
         btn.disabled = false;
@@ -1486,56 +1361,44 @@ service cloud.firestore {
 
     function completeLoginSuccess(user) {
       currentUser = user;
-      if (user.role === "admin") {
-        localStorage.setItem(STORAGE_KEYS.ADMIN_INITIALIZED, "true");
-      }
-      if (!isCloudActive) {
-        localStorage.setItem(STORAGE_KEYS.LOCAL_AUTH, JSON.stringify(user));
-      }
-      refreshSetupAdminVisibility();
       document.getElementById("loginScreen").classList.add("hidden");
       document.getElementById("portalSelectScreen").classList.remove("hidden");
       document.getElementById("systemsWorkspace").classList.add("hidden");
       document.getElementById("dcWorkspace").classList.add("hidden");
 
       const roleLabel = user.role === "admin" ? "مدير النظام" : user.role === "tester" ? "مختبر" : "مطلع";
-      document.getElementById("portalUserBadge").textContent = `${user.name} (${roleLabel})`;
+      document.getElementById("portalUserBadge").textContent = `${user.name || user.email} (${roleLabel})`;
 
-      document.querySelectorAll(".admin-only-btn").forEach(el => {
-        if (user.role === "admin") el.classList.remove("hidden");
-        else el.classList.add("hidden");
+      document.querySelectorAll(".admin-only-btn").forEach(btn => {
+        if (user.role === "admin") btn.classList.remove("hidden");
+        else btn.classList.add("hidden");
       });
 
-      loadAllSessionsData();
+      loadSessionsFromLocal();
+      if (isCloudActive && fbDb) {
+        startRealtimeSync();
+      }
+      updatePortalCountsAndDashboard();
     }
 
     window.handleLogout = async () => {
-      try {
-        if (unsubSys) { unsubSys(); unsubSys = null; }
-        if (unsubDc) { unsubDc(); unsubDc = null; }
-        localStorage.removeItem(STORAGE_KEYS.LOCAL_AUTH);
-        currentUser = null;
-        currentExamType = null;
-
-        document.getElementById("portalSelectScreen").classList.add("hidden");
-        document.getElementById("systemsWorkspace").classList.add("hidden");
-        document.getElementById("dcWorkspace").classList.add("hidden");
-        document.getElementById("executiveDashboardSection").classList.add("hidden");
-        document.getElementById("sessionsGridSection").classList.add("hidden");
-        document.getElementById("examTypeChoiceSection").classList.remove("hidden");
-        document.getElementById("loginScreen").classList.remove("hidden");
-        document.getElementById("loginPassword").value = "";
-        refreshSetupAdminVisibility();
-
-        if (isCloudActive && fbAuth) {
-          await signOut(fbAuth).catch(() => {});
-        }
-      } catch (e) {
-        document.getElementById("loginScreen").classList.remove("hidden");
+      if (unsubSys) { unsubSys(); unsubSys = null; }
+      if (unsubDc) { unsubDc(); unsubDc = null; }
+      localStorage.removeItem(STORAGE_KEYS.LOCAL_AUTH);
+      currentUser = null;
+      activeSysSessionId = null;
+      activeDcSessionId = null;
+      if (isCloudActive && fbAuth) {
+        await signOut(fbAuth).catch(() => {});
       }
+      document.getElementById("portalSelectScreen").classList.add("hidden");
+      document.getElementById("systemsWorkspace").classList.add("hidden");
+      document.getElementById("dcWorkspace").classList.add("hidden");
+      document.getElementById("loginScreen").classList.remove("hidden");
+      document.getElementById("loginPassword").value = "";
     };
 
-    function loadLocalSessions() {
+    function loadSessionsFromLocal() {
       try {
         sysSessions = JSON.parse(localStorage.getItem(STORAGE_KEYS.SYS_SESSIONS) || "[]");
       } catch (e) { sysSessions = []; }
@@ -1544,100 +1407,85 @@ service cloud.firestore {
       } catch (e) { dcSessions = []; }
     }
 
-    function saveLocalSessions() {
+    function saveSessionsToLocal() {
       localStorage.setItem(STORAGE_KEYS.SYS_SESSIONS, JSON.stringify(sysSessions));
       localStorage.setItem(STORAGE_KEYS.DC_SESSIONS, JSON.stringify(dcSessions));
     }
 
-    function loadAllSessionsData() {
-      loadLocalSessions();
-      updatePortalCounts();
+    function startRealtimeSync() {
+      if (!isCloudActive || !fbDb) return;
+      if (unsubSys) unsubSys();
+      if (unsubDc) unsubDc();
 
-      if (isCloudActive && fbDb) {
-        if (unsubSys) unsubSys();
-        if (unsubDc) unsubDc();
+      getDoc(doc(fbDb, "bcp_settings", "branding")).then(snap => {
+        if (snap.exists() && snap.data().logoUrl) {
+          localStorage.setItem(STORAGE_KEYS.LOGO, snap.data().logoUrl);
+          applyUniversityLogo(snap.data().logoUrl);
+        }
+      }).catch(() => {});
 
-        unsubSys = onSnapshot(collection(fbDb, "bcp_sys_sessions"), (snap) => {
-          const list = [];
-          snap.forEach(d => list.push({ id: d.id, ...d.data() }));
-          list.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
-          sysSessions = list;
-          saveLocalSessions();
-          updatePortalCounts();
-          if (currentExamType === "systems") renderSessionsCardsGrid();
-          if (activeSysSessionId) {
-            const current = sysSessions.find(s => s.id === activeSysSessionId);
-            if (current) syncSysHeaderMeta(current);
-          }
-        }, (err) => {
-          console.warn("Firestore sys listener:", err.message);
-        });
+      unsubSys = onSnapshot(collection(fbDb, "bcp_system_sessions"), (snapshot) => {
+        const list = [];
+        snapshot.forEach(d => list.push({ id: d.id, ...d.data() }));
+        list.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+        sysSessions = list;
+        saveSessionsToLocal();
+        updatePortalCountsAndDashboard();
+        if (currentExamType === "systems" && !document.getElementById("sessionsGridSection").classList.contains("hidden")) {
+          renderSessionsCardsGrid();
+        }
+      }, (err) => {
+        showToast("تعذرت المزامنة السحابية: " + err.message, "error");
+      });
 
-        unsubDc = onSnapshot(collection(fbDb, "bcp_dc_sessions"), (snap) => {
-          const list = [];
-          snap.forEach(d => list.push({ id: d.id, ...d.data() }));
-          list.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
-          dcSessions = list;
-          saveLocalSessions();
-          updatePortalCounts();
-          if (currentExamType === "datacenter") renderSessionsCardsGrid();
-          if (activeDcSessionId) {
-            const current = dcSessions.find(s => s.id === activeDcSessionId);
-            if (current) syncDcHeaderMeta(current);
-          }
-        }, (err) => {
-          console.warn("Firestore dc listener:", err.message);
-        });
-      }
+      unsubDc = onSnapshot(collection(fbDb, "bcp_dc_sessions"), (snapshot) => {
+        const list = [];
+        snapshot.forEach(d => list.push({ id: d.id, ...d.data() }));
+        list.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+        dcSessions = list;
+        saveSessionsToLocal();
+        updatePortalCountsAndDashboard();
+        if (currentExamType === "datacenter" && !document.getElementById("sessionsGridSection").classList.contains("hidden")) {
+          renderSessionsCardsGrid();
+        }
+      }, () => {});
     }
 
-    function persistSession(type, sessionObj) {
-      sessionObj.updatedAt = Date.now();
-      if (type === "systems") {
-        const idx = sysSessions.findIndex(s => s.id === sessionObj.id);
-        if (idx >= 0) sysSessions[idx] = sessionObj;
-        else sysSessions.unshift(sessionObj);
-      } else {
-        const idx = dcSessions.findIndex(s => s.id === sessionObj.id);
-        if (idx >= 0) dcSessions[idx] = sessionObj;
-        else dcSessions.unshift(sessionObj);
-      }
-      saveLocalSessions();
-      updatePortalCounts();
-
+    async function persistSession(type, session) {
+      session.updatedAt = Date.now();
+      saveSessionsToLocal();
+      updatePortalCountsAndDashboard();
       if (isCloudActive && fbDb) {
-        const colName = type === "systems" ? "bcp_sys_sessions" : "bcp_dc_sessions";
-        setDoc(doc(fbDb, colName, sessionObj.id), sessionObj).catch(err => {
+        const colName = type === "systems" ? "bcp_system_sessions" : "bcp_dc_sessions";
+        try {
+          await setDoc(doc(fbDb, colName, session.id), session, { merge: true });
+        } catch (err) {
           showToast("تعذرت المزامنة السحابية: " + err.message, "error");
-        });
+        }
       }
     }
 
-    function removeSessionById(type, sessionId) {
+    async function removeSessionById(type, sessionId) {
       if (type === "systems") {
         sysSessions = sysSessions.filter(s => s.id !== sessionId);
-        if (activeSysSessionId === sessionId) activeSysSessionId = null;
       } else {
         dcSessions = dcSessions.filter(s => s.id !== sessionId);
-        if (activeDcSessionId === sessionId) activeDcSessionId = null;
       }
-      saveLocalSessions();
-      updatePortalCounts();
-
+      saveSessionsToLocal();
+      updatePortalCountsAndDashboard();
       if (isCloudActive && fbDb) {
-        const colName = type === "systems" ? "bcp_sys_sessions" : "bcp_dc_sessions";
-        deleteDoc(doc(fbDb, colName, sessionId)).catch(err => {
-          showToast("تعذر الحذف من السحابة: " + err.message, "error");
-        });
+        const colName = type === "systems" ? "bcp_system_sessions" : "bcp_dc_sessions";
+        await deleteDoc(doc(fbDb, colName, sessionId)).catch(() => {});
       }
     }
 
     function computeSysStats(session) {
-      let total = 0, pass = 0, fail = 0, pending = 0, na = 0;
+      let total = 0;
+      SYSTEM_TEST_TEMPLATE.forEach(c => total += c.items.length);
+      let pass = 0, fail = 0, na = 0, pending = 0;
       const results = session.results || {};
       SYSTEM_TEST_TEMPLATE.forEach((cat, cIdx) => {
         cat.items.forEach((_, iIdx) => {
-          total++;
           const st = results[`${cIdx}_${iIdx}`]?.status || "pending";
           if (st === "pass") pass++;
           else if (st === "fail") fail++;
@@ -1645,208 +1493,44 @@ service cloud.firestore {
           else pending++;
         });
       });
-      const applicable = total - na;
-      const pct = applicable > 0 ? Math.round(((pass + fail) / applicable) * 100) : 100;
-      const isCompleted = pending === 0 && total > 0;
-      return { total, pass, fail, pending, na, pct, isCompleted };
+      const doneCount = pass + fail + na;
+      const pct = total > 0 ? Math.round((doneCount / total) * 100) : 0;
+      return { total, pass, fail, na, pending, doneCount, pct };
     }
 
     function computeDcStats(session) {
-      let total = 0, done = 0, notDone = 0, untested = 0;
+      let total = 0;
+      DC_SECTIONS_TEMPLATE.forEach(s => total += s.items.length);
+      let done = 0, notDone = 0, untested = 0;
       const items = session.items || {};
       DC_SECTIONS_TEMPLATE.forEach((sec, sIdx) => {
         sec.items.forEach((_, iIdx) => {
-          total++;
           const st = items[`${sIdx}_${iIdx}`]?.status || "untested";
           if (st === "done") done++;
           else if (st === "notdone") notDone++;
           else untested++;
         });
       });
-      const pct = total > 0 ? Math.round(((done + notDone) / total) * 100) : 0;
-      const isCompleted = untested === 0 && total > 0;
-      return { total, done, notDone, untested, pct, isCompleted };
+      const completedCount = done + notDone;
+      const pct = total > 0 ? Math.round((completedCount / total) * 100) : 0;
+      return { total, done, notDone, untested, completedCount, pct };
     }
-
-    function updatePortalCounts() {
-      const sChip = document.getElementById("systemsCountChip");
-      const dChip = document.getElementById("dcCountChip");
-      if (sChip) sChip.textContent = `${sysSessions.length} اختبارات مسجلة`;
-      if (dChip) dChip.textContent = `${dcSessions.length} اختبارات مسجلة`;
-      renderExecutiveDashboard();
-    }
-
-    window.openDashboardPage = () => {
-      renderExecutiveDashboard();
-      document.getElementById("examTypeChoiceSection").classList.add("hidden");
-      document.getElementById("sessionsGridSection").classList.add("hidden");
-      document.getElementById("executiveDashboardSection").classList.remove("hidden");
-      window.scrollTo({ top: 0, behavior: "smooth" });
-    };
-
-    window.closeDashboardPage = () => {
-      document.getElementById("executiveDashboardSection").classList.add("hidden");
-      document.getElementById("sessionsGridSection").classList.add("hidden");
-      document.getElementById("examTypeChoiceSection").classList.remove("hidden");
-    };
-
-    window.printExecutiveDashboard = () => {
-      renderExecutiveDashboard();
-      window.print();
-    };
-
-    function renderExecutiveDashboard() {
-      const totalEl = document.getElementById("dashTotalExams");
-      if (!totalEl) return;
-
-      const sysEntries = sysSessions.map(s => {
-        const st = computeSysStats(s);
-        return {
-          id: s.id,
-          type: "systems",
-          typeLabel: "اختبار الأنظمة",
-          name: s.systemName || "نظام غير مسمى",
-          date: s.testDate || "-",
-          doneCount: st.pass + st.fail,
-          totalCount: st.total - st.na,
-          failedCount: st.fail,
-          pct: st.pct,
-          isCompleted: st.isCompleted,
-          isStarted: (st.pass + st.fail + st.na) > 0
-        };
-      });
-
-      const dcEntries = dcSessions.map(s => {
-        const st = computeDcStats(s);
-        return {
-          id: s.id,
-          type: "datacenter",
-          typeLabel: "مركز البيانات",
-          name: s.centerName || "مركز بيانات غير مسمى",
-          date: s.testDate || "-",
-          doneCount: st.done + st.notDone,
-          totalCount: st.total,
-          failedCount: st.notDone,
-          pct: st.pct,
-          isCompleted: st.isCompleted,
-          isStarted: (st.done + st.notDone) > 0
-        };
-      });
-
-      const allEntries = [...sysEntries, ...dcEntries];
-      const totalExams = allEntries.length;
-      const completedExams = allEntries.filter(e => e.isCompleted).length;
-      const notStartedExams = allEntries.filter(e => !e.isStarted).length;
-      const inProgressExams = totalExams - completedExams - notStartedExams;
-
-      const totalDoneItems = allEntries.reduce((acc, e) => acc + e.doneCount, 0);
-      const totalApplicableItems = allEntries.reduce((acc, e) => acc + e.totalCount, 0);
-      const totalFailedItems = allEntries.reduce((acc, e) => acc + e.failedCount, 0);
-
-      const overallReadiness = totalExams > 0
-        ? Math.round(allEntries.reduce((acc, e) => acc + e.pct, 0) / totalExams)
-        : 0;
-
-      const sysAvg = sysEntries.length > 0
-        ? Math.round(sysEntries.reduce((acc, e) => acc + e.pct, 0) / sysEntries.length)
-        : 0;
-
-      const dcAvg = dcEntries.length > 0
-        ? Math.round(dcEntries.reduce((acc, e) => acc + e.pct, 0) / dcEntries.length)
-        : 0;
-
-      totalEl.textContent = totalExams;
-      document.getElementById("dashExamsSplit").textContent = `${sysEntries.length} أنظمة • ${dcEntries.length} مركز بيانات`;
-      document.getElementById("dashCompletedExams").textContent = completedExams;
-      document.getElementById("dashCompletedRate").textContent = totalExams > 0 ? `${Math.round((completedExams / totalExams) * 100)}% من الإجمالي` : "0% من الإجمالي";
-      document.getElementById("dashInProgressExams").textContent = inProgressExams;
-      document.getElementById("dashInProgressRate").textContent = totalExams > 0 ? `${Math.round((inProgressExams / totalExams) * 100)}% قيد التنفيذ` : "تحتاج استكمال البنود";
-      document.getElementById("dashNotStartedExams").textContent = notStartedExams;
-      document.getElementById("dashNotStartedRate").textContent = totalExams > 0 ? `${Math.round((notStartedExams / totalExams) * 100)}% لم تبدأ` : "بانتظار بدء الفحص";
-      document.getElementById("dashItemsPassed").textContent = totalDoneItems;
-      document.getElementById("dashItemsTotal").textContent = `من أصل ${totalApplicableItems} بند`;
-      document.getElementById("dashFailedItems").textContent = totalFailedItems;
-      document.getElementById("dashFailedRate").textContent = totalFailedItems > 0 ? "تتطلب معالجة فورية" : "لا توجد ملاحظات مسجلة";
-      document.getElementById("dashOverallReadiness").textContent = `${overallReadiness}%`;
-
-      const compPct = totalExams > 0 ? Math.round((completedExams / totalExams) * 100) : 0;
-      const progPct = totalExams > 0 ? Math.round((inProgressExams / totalExams) * 100) : 0;
-      const notPct = totalExams > 0 ? Math.max(0, 100 - compPct - progPct) : 0;
-
-      document.getElementById("barCompletedSeg").style.width = `${compPct}%`;
-      document.getElementById("barInProgressSeg").style.width = `${progPct}%`;
-      document.getElementById("barNotStartedSeg").style.width = `${notPct}%`;
-      document.getElementById("dashDistributionText").textContent = totalExams > 0
-        ? `${completedExams} مكتمل • ${inProgressExams} غير مكتمل • ${notStartedExams} لم يبدأ`
-        : "لا توجد بيانات بعد";
-
-      document.getElementById("dashSysAvgPct").textContent = `${sysAvg}%`;
-      document.getElementById("dashSysAvgBar").style.width = `${sysAvg}%`;
-      document.getElementById("dashDcAvgPct").textContent = `${dcAvg}%`;
-      document.getElementById("dashDcAvgBar").style.width = `${dcAvg}%`;
-
-      const tbody = document.getElementById("dashDetailedTableBody");
-      if (tbody) {
-        if (allEntries.length === 0) {
-          tbody.innerHTML = `<tr><td colspan="8" class="p-6 text-center text-slate-400">لا توجد اختبارات مسجلة حتى الآن.</td></tr>`;
-        } else {
-          tbody.innerHTML = allEntries.map(entry => {
-            const badge = entry.isCompleted
-              ? `<span class="px-2.5 py-1 rounded-full font-extrabold bg-emerald-100 text-emerald-800">✅ مكتمل</span>`
-              : entry.isStarted
-                ? `<span class="px-2.5 py-1 rounded-full font-extrabold bg-amber-100 text-amber-800">🔄 غير مكتمل</span>`
-                : `<span class="px-2.5 py-1 rounded-full font-extrabold bg-slate-100 text-slate-600">⬜ لم يبدأ</span>`;
-            return `
-              <tr class="hover:bg-slate-50/80 transition">
-                <td class="p-3 font-black text-slate-800 cursor-pointer hover:text-[#3b5bdb]" onclick="openSessionFromDashboard('${entry.type}', '${escapeHtml(entry.id)}')">${escapeHtml(entry.name)}</td>
-                <td class="p-3 font-bold text-slate-600">${entry.typeLabel}</td>
-                <td class="p-3 text-slate-500">${escapeHtml(entry.date)}</td>
-                <td class="p-3 text-center font-bold text-slate-700">${entry.doneCount} / ${entry.totalCount}</td>
-                <td class="p-3 text-center font-bold ${entry.failedCount > 0 ? "text-red-600" : "text-slate-500"}">${entry.failedCount}</td>
-                <td class="p-3 text-center font-black text-[#3b5bdb]">${entry.pct}%</td>
-                <td class="p-3 text-center">${badge}</td>
-                <td class="p-3 text-center no-print">
-                  <button type="button" onclick="printSpecificSession('${entry.type}', '${escapeHtml(entry.id)}')"
-                    class="px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 font-extrabold cursor-pointer">🖨️</button>
-                </td>
-              </tr>
-            `;
-          }).join("");
-        }
-      }
-    }
-
-    window.openSessionFromDashboard = (type, id) => {
-      document.getElementById("executiveDashboardSection").classList.add("hidden");
-      openSessionWorkspace(type, id);
-    };
-
-    window.printSpecificSession = (type, id) => {
-      document.getElementById("executiveDashboardSection").classList.add("hidden");
-      openSessionWorkspace(type, id);
-      setTimeout(() => window.print(), 250);
-    };
 
     window.selectExamType = (type) => {
       currentExamType = type;
-      newExamTargetType = type;
       document.getElementById("examTypeChoiceSection").classList.add("hidden");
       document.getElementById("executiveDashboardSection").classList.add("hidden");
       document.getElementById("sessionsGridSection").classList.remove("hidden");
-
-      const titleEl = document.getElementById("gridSectionTitle");
-      const subEl = document.getElementById("gridSectionSubtitle");
-      if (type === "systems") {
-        titleEl.textContent = "اختبارات الأنظمة الموحدة المسجلة";
-        subEl.textContent = "اختر نظاماً لفتح نموذج الاختبار أو أضف نظاماً جديداً";
-      } else {
-        titleEl.textContent = "اختبارات مركز البيانات (Code: 039) المسجلة";
-        subEl.textContent = "اختر اختباراً لمركز البيانات أو أضف اختباراً جديداً";
-      }
-
       document.getElementById("gridSearchInput").value = "";
+
+      if (type === "systems") {
+        document.getElementById("gridSectionTitle").textContent = "اختبارات الأنظمة الموحدة";
+        document.getElementById("gridSectionSubtitle").textContent = "استعراض حالة جميع اختبارات الأنظمة أو إضافة اختبار جديد";
+      } else {
+        document.getElementById("gridSectionTitle").textContent = "اختبارات مركز البيانات (Code: 039)";
+        document.getElementById("gridSectionSubtitle").textContent = "استعراض حالة اختبارات مركز البيانات أو إضافة اختبار جديد";
+      }
       renderSessionsCardsGrid();
-      window.scrollTo({ top: 0, behavior: "smooth" });
     };
 
     window.closeSessionsGrid = () => {
@@ -1854,184 +1538,163 @@ service cloud.firestore {
       document.getElementById("sessionsGridSection").classList.add("hidden");
       document.getElementById("executiveDashboardSection").classList.add("hidden");
       document.getElementById("examTypeChoiceSection").classList.remove("hidden");
+      updatePortalCountsAndDashboard();
     };
 
     window.renderSessionsCardsGrid = () => {
       const container = document.getElementById("sessionsCardsContainer");
-      if (!container || !currentExamType) return;
-
       const query = (document.getElementById("gridSearchInput")?.value || "").trim().toLowerCase();
-      const sourceList = currentExamType === "systems" ? sysSessions : dcSessions;
+      const list = currentExamType === "systems" ? sysSessions : dcSessions;
 
-      const filtered = sourceList.filter(s => {
-        const name = (currentExamType === "systems" ? s.systemName : s.centerName) || "";
+      const filtered = list.filter(s => {
+        const title = (currentExamType === "systems" ? s.systemName : s.centerName) || "";
         const dept = (currentExamType === "systems" ? s.ownerDept : s.supervisor) || "";
-        return !query || name.toLowerCase().includes(query) || dept.toLowerCase().includes(query);
+        return title.toLowerCase().includes(query) || dept.toLowerCase().includes(query);
       });
 
-      const addCardHtml = `
+      const addNewCardHtml = `
         <div onclick="openNewExamModal('${currentExamType}')"
-          class="exam-card cursor-pointer rounded-3xl border-2 border-dashed border-[#3b5bdb]/50 bg-blue-50/40 hover:bg-blue-50/80 p-6 flex flex-col items-center justify-center text-center min-h-[220px]">
-          <div class="w-14 h-14 rounded-2xl taibah-gradient text-white flex items-center justify-center text-3xl font-black shadow-md mb-3">+</div>
-          <h3 class="text-base font-black text-[#3b5bdb]">إضافة اختبار جديد</h3>
-          <p class="text-xs text-slate-600 mt-1">إنشاء ${currentExamType === "systems" ? "اختبار نظام جديد" : "اختبار مركز بيانات جديد"} والانتقال لتعبئته مباشرة</p>
+          class="exam-card cursor-pointer rounded-3xl border-2 border-dashed border-[#3b5bdb]/50 bg-blue-50/40 hover:bg-blue-50 p-6 flex flex-col items-center justify-center text-center min-h-[210px] space-y-3">
+          <div class="w-14 h-14 rounded-2xl taibah-gradient text-white flex items-center justify-center text-3xl font-black shadow-md">+</div>
+          <div>
+            <h3 class="text-base font-black text-[#3b5bdb]">إضافة اختبار جديد</h3>
+            <p class="text-xs text-slate-500 mt-1">إنشاء جلسة اختبار جديدة والدخول إليها مباشرة</p>
+          </div>
         </div>
       `;
 
-      const sessionCardsHtml = filtered.map(s => {
-        const isSys = currentExamType === "systems";
-        const title = isSys ? (s.systemName || "نظام بدون اسم") : (s.centerName || "مركز بيانات بدون اسم");
-        const sub = isSys ? (s.ownerDept || "الجهة غير محددة") : (s.supervisor || "المشرف غير محدد");
-        const dateStr = s.testDate || "غير محدد";
-        const stats = isSys ? computeSysStats(s) : computeDcStats(s);
-        const isStarted = isSys ? ((stats.pass + stats.fail + stats.na) > 0) : ((stats.done + stats.notDone) > 0);
+      const cardsHtml = filtered.map(s => {
+        const title = (currentExamType === "systems" ? s.systemName : s.centerName) || "اختبار بدون اسم";
+        const sub = (currentExamType === "systems" ? s.ownerDept : s.supervisor) || "غير محدد";
+        const stats = currentExamType === "systems" ? computeSysStats(s) : computeDcStats(s);
+        const pct = stats.pct;
 
-        let statusBadge = `<span class="px-3 py-1 rounded-full text-xs font-extrabold bg-slate-100 text-slate-600 border border-slate-200">⬜ لم يبدأ بعد</span>`;
-        let barColor = "bg-slate-400";
-        if (stats.isCompleted) {
-          statusBadge = `<span class="px-3 py-1 rounded-full text-xs font-extrabold bg-emerald-100 text-emerald-800 border border-emerald-300">✅ مكتمل</span>`;
-          barColor = "bg-emerald-500";
-        } else if (isStarted) {
-          statusBadge = `<span class="px-3 py-1 rounded-full text-xs font-extrabold bg-amber-100 text-amber-800 border border-amber-300">🔄 غير مكتمل</span>`;
-          barColor = "bg-amber-500";
+        let statusBadge = `<span class="px-2.5 py-1 rounded-full text-[11px] font-extrabold bg-slate-100 text-slate-600">⬜ لم يبدأ بعد</span>`;
+        if (pct === 100) {
+          statusBadge = `<span class="px-2.5 py-1 rounded-full text-[11px] font-extrabold bg-emerald-100 text-emerald-800">✅ مكتمل</span>`;
+        } else if (pct > 0) {
+          statusBadge = `<span class="px-2.5 py-1 rounded-full text-[11px] font-extrabold bg-amber-100 text-amber-800">🔄 قيد التنفيذ (غير مكتمل)</span>`;
         }
-
-        const countSummary = isSys
-          ? `ناجح: ${stats.pass} • ملاحظات: ${stats.fail} • متبقي: ${stats.pending}`
-          : `مكتمل: ${stats.done} • غير مكتمل: ${stats.notDone} • غير مختبر: ${stats.untested}`;
 
         return `
           <div onclick="openSessionWorkspace('${currentExamType}', '${escapeHtml(s.id)}')"
-            class="exam-card cursor-pointer bg-white rounded-3xl p-6 border border-slate-200 card-shadow flex flex-col justify-between min-h-[220px]">
+            class="exam-card cursor-pointer bg-white rounded-3xl p-6 border border-slate-200 card-shadow flex flex-col justify-between min-h-[210px]">
             <div>
               <div class="flex items-start justify-between gap-2 mb-3">
                 ${statusBadge}
-                <div class="flex items-center gap-1">
-                  <button type="button" onclick="event.stopPropagation(); printSpecificSession('${currentExamType}', '${escapeHtml(s.id)}')"
+                <div class="flex items-center gap-1" onclick="event.stopPropagation()">
+                  <button type="button" onclick="printDirectSession('${currentExamType}', '${escapeHtml(s.id)}')"
                     title="طباعة الاختبار"
-                    class="text-slate-400 hover:text-[#3b5bdb] text-sm font-bold px-1.5 py-0.5 rounded-lg hover:bg-blue-50 transition cursor-pointer">🖨️</button>
-                  <button type="button" onclick="event.stopPropagation(); deleteSessionFromCard('${currentExamType}', '${escapeHtml(s.id)}')"
+                    class="px-2 py-1 rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 text-xs font-bold cursor-pointer">🖨️</button>
+                  <button type="button" onclick="deleteCardSession('${currentExamType}', '${escapeHtml(s.id)}')"
                     title="حذف الاختبار"
-                    class="text-slate-400 hover:text-red-600 text-sm font-bold px-1.5 py-0.5 rounded-lg hover:bg-red-50 transition cursor-pointer">🗑</button>
+                    class="px-2 py-1 rounded-lg bg-red-50 text-red-600 hover:bg-red-100 text-xs font-bold cursor-pointer">🗑</button>
                 </div>
               </div>
-              <h3 class="text-lg font-black text-slate-800 line-clamp-1">${escapeHtml(title)}</h3>
-              <p class="text-xs text-slate-500 mt-1 line-clamp-1">${escapeHtml(sub)}</p>
-              <p class="text-[11px] text-slate-400 mt-1">📅 التاريخ: ${escapeHtml(dateStr)}</p>
+              <h3 class="text-base font-black text-slate-800 line-clamp-1">${escapeHtml(title)}</h3>
+              <p class="text-xs text-slate-500 mt-1">${escapeHtml(sub)} • ${escapeHtml(s.testDate || "بدون تاريخ")}</p>
             </div>
 
-            <div class="mt-5 pt-3 border-t border-slate-100 space-y-2">
-              <div class="flex items-center justify-between text-xs font-extrabold">
-                <span class="text-slate-600">نسبة الإنجاز</span>
-                <span class="text-[#3b5bdb]">${stats.pct}%</span>
+            <div class="mt-4 pt-3 border-t border-slate-100 space-y-1.5">
+              <div class="flex justify-between text-xs font-extrabold">
+                <span class="text-slate-500">نسبة الإنجاز</span>
+                <span class="text-[#3b5bdb]">${pct}%</span>
               </div>
-              <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
-                <div class="${barColor} h-full transition-all duration-300" style="width: ${stats.pct}%"></div>
+              <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                <div class="taibah-gradient h-full transition-all" style="width: ${pct}%"></div>
               </div>
-              <div class="text-[11px] text-slate-500 truncate">${countSummary}</div>
             </div>
           </div>
         `;
       }).join("");
 
-      container.innerHTML = addCardHtml + sessionCardsHtml;
+      container.innerHTML = addNewCardHtml + cardsHtml;
     };
 
-    window.deleteSessionFromCard = (type, sessionId) => {
+    window.deleteCardSession = (type, sessionId) => {
       removeSessionById(type, sessionId);
       renderSessionsCardsGrid();
-      showToast("تم حذف الاختبار بنجاح", "success");
+      showToast("تم حذف بطاقة الاختبار", "success");
     };
 
-    window.openNewExamModal = (targetType) => {
-      newExamTargetType = targetType || currentExamType || "systems";
-      const isSys = newExamTargetType === "systems";
-      document.getElementById("newExamModalTitle").textContent = isSys ? "إضافة اختبار نظام جديد" : "إضافة اختبار مركز بيانات جديد";
-      document.getElementById("newExamNameLabel").textContent = isSys ? "اسم النظام / عنوان الاختبار *" : "اسم مركز البيانات / عنوان الاختبار *";
+    window.printDirectSession = (type, sessionId) => {
+      openSessionWorkspace(type, sessionId);
+      setTimeout(() => window.print(), 350);
+    };
+
+    window.openNewExamModal = (typeOverride) => {
+      newExamTargetType = typeOverride || currentExamType || "systems";
+      document.getElementById("newExamModalTitle").textContent =
+        newExamTargetType === "systems" ? "إضافة اختبار نظام جديد" : "إضافة اختبار مركز بيانات جديد";
+      document.getElementById("newExamNameLabel").textContent =
+        newExamTargetType === "systems" ? "اسم النظام / الخدمة الإلكترونية *" : "اسم مركز البيانات / الموقع *";
       document.getElementById("newExamNameInput").value = "";
-      document.getElementById("newExamNameInput").placeholder = isSys ? "مثال: نظام البوابة الأكاديمية" : "مثال: مركز البيانات الرئيسي - المبنى 10";
       document.getElementById("newExamDeptInput").value = "";
-      document.getElementById("newExamDateInput").value = todayISO();
+      document.getElementById("newExamDateInput").value = new Date().toISOString().split("T")[0];
       document.getElementById("newExamModal").classList.remove("hidden");
       setTimeout(() => document.getElementById("newExamNameInput").focus(), 50);
     };
 
-    window.closeNewExamModal = () => {
-      document.getElementById("newExamModal").classList.add("hidden");
-    };
+    window.closeNewExamModal = () => document.getElementById("newExamModal").classList.add("hidden");
 
-    window.confirmCreateNewExam = () => {
+    window.confirmCreateNewExam = async () => {
       const name = document.getElementById("newExamNameInput").value.trim();
-      const deptOrSup = document.getElementById("newExamDeptInput").value.trim();
-      const dateVal = document.getElementById("newExamDateInput").value || todayISO();
-
+      const dept = document.getElementById("newExamDeptInput").value.trim();
+      const testDate = document.getElementById("newExamDateInput").value || new Date().toISOString().split("T")[0];
       if (!name) {
-        showToast("يرجى إدخال اسم النظام أو الاختبار أولاً", "error");
+        showToast("يرجى إدخال اسم النظام أو مركز البيانات", "error");
         return;
       }
 
-      const id = generateId(newExamTargetType === "systems" ? "sys" : "dc");
+      closeNewExamModal();
       if (newExamTargetType === "systems") {
         const newSession = {
-          id,
+          id: generateId("sys"),
           systemName: name,
-          ownerDept: deptOrSup,
-          testDate: dateVal,
+          ownerDept: dept || "عمادة تقنية المعلومات",
+          testDate,
           rto: "",
           rpo: "",
           testType: "اختبار تشغيلي ومحاكي",
-          team: [{ name: currentUser?.name || "", role: "منفذ الاختبار", dept: deptOrSup || "عمادة تقنية المعلومات" }],
+          team: [{ name: currentUser?.name || "", role: "قائد فريق الاختبار", dept: dept || "تقنية المعلومات" }],
           results: {},
           summaryNotes: "",
           approverName: "",
           signatureData: "",
-          createdAt: Date.now(),
           updatedAt: Date.now()
         };
-        persistSession("systems", newSession);
-        closeNewExamModal();
-        openSessionWorkspace("systems", id);
-        showToast("تم إنشاء اختبار النظام الجديد وفتحه مباشرة", "success");
+        sysSessions.unshift(newSession);
+        await persistSession("systems", newSession);
+        openSessionWorkspace("systems", newSession.id);
       } else {
-        const newDcSession = {
-          id,
+        const newSession = {
+          id: generateId("dc"),
           centerName: name,
-          testDate: dateVal,
-          supervisor: deptOrSup,
+          supervisor: dept || currentUser?.name || "",
+          testDate,
           items: {},
-          createdAt: Date.now(),
           updatedAt: Date.now()
         };
-        persistSession("datacenter", newDcSession);
-        closeNewExamModal();
-        openSessionWorkspace("datacenter", id);
-        showToast("تم إنشاء اختبار مركز البيانات الجديد وفتحه مباشرة", "success");
+        dcSessions.unshift(newSession);
+        await persistSession("datacenter", newSession);
+        openSessionWorkspace("datacenter", newSession.id);
       }
+      showToast("تم إنشاء الاختبار الجديد بنجاح", "success");
     };
 
     window.openSessionWorkspace = (type, sessionId) => {
-      currentExamType = type;
       document.getElementById("portalSelectScreen").classList.add("hidden");
-
       if (type === "systems") {
-        let session = sysSessions.find(s => s.id === sessionId);
-        if (!session && sysSessions.length > 0) session = sysSessions[0];
-        if (!session) {
-          openNewExamModal("systems");
-          return;
-        }
-        activeSysSessionId = session.id;
+        activeSysSessionId = sessionId;
+        const session = getActiveSysSession();
+        if (!session) return;
         document.getElementById("dcWorkspace").classList.add("hidden");
         document.getElementById("systemsWorkspace").classList.remove("hidden");
-        renderSystemsWorkspace(session);
+        renderSysWorkspace(session);
       } else {
-        let session = dcSessions.find(s => s.id === sessionId);
-        if (!session && dcSessions.length > 0) session = dcSessions[0];
-        if (!session) {
-          openNewExamModal("datacenter");
-          return;
-        }
-        activeDcSessionId = session.id;
+        activeDcSessionId = sessionId;
+        const session = getActiveDcSession();
+        if (!session) return;
         document.getElementById("systemsWorkspace").classList.add("hidden");
         document.getElementById("dcWorkspace").classList.remove("hidden");
         renderDcWorkspace(session);
@@ -2045,6 +1708,138 @@ service cloud.firestore {
       document.getElementById("portalSelectScreen").classList.remove("hidden");
       selectExamType(type);
     };
+
+    window.openDashboardPage = () => {
+      document.getElementById("examTypeChoiceSection").classList.add("hidden");
+      document.getElementById("sessionsGridSection").classList.add("hidden");
+      document.getElementById("executiveDashboardSection").classList.remove("hidden");
+      updatePortalCountsAndDashboard();
+    };
+
+    window.closeDashboardPage = () => {
+      document.getElementById("executiveDashboardSection").classList.add("hidden");
+      document.getElementById("sessionsGridSection").classList.add("hidden");
+      document.getElementById("examTypeChoiceSection").classList.remove("hidden");
+    };
+
+    window.printExecutiveDashboard = () => window.print();
+
+    function updatePortalCountsAndDashboard() {
+      const sysChip = document.getElementById("systemsCountChip");
+      const dcChip = document.getElementById("dcCountChip");
+      if (sysChip) sysChip.textContent = `${sysSessions.length} اختبارات مسجلة`;
+      if (dcChip) dcChip.textContent = `${dcSessions.length} اختبارات مسجلة`;
+
+      const totalExams = sysSessions.length + dcSessions.length;
+      let completed = 0, inProgress = 0, notStarted = 0;
+      let totalItemsPassed = 0, totalItemsAll = 0, totalFailed = 0;
+      let sysPctSum = 0, dcPctSum = 0;
+      const rows = [];
+
+      sysSessions.forEach(s => {
+        const st = computeSysStats(s);
+        sysPctSum += st.pct;
+        totalItemsPassed += st.doneCount;
+        totalItemsAll += st.total;
+        totalFailed += st.fail;
+        if (st.pct === 100) completed++;
+        else if (st.pct > 0) inProgress++;
+        else notStarted++;
+        rows.push({
+          id: s.id,
+          type: "systems",
+          name: s.systemName || "نظام بدون اسم",
+          track: "اختبار الأنظمة",
+          date: s.testDate || "-",
+          done: `${st.doneCount}/${st.total}`,
+          failed: st.fail,
+          pct: st.pct
+        });
+      });
+
+      dcSessions.forEach(s => {
+        const st = computeDcStats(s);
+        dcPctSum += st.pct;
+        totalItemsPassed += st.completedCount;
+        totalItemsAll += st.total;
+        totalFailed += st.notDone;
+        if (st.pct === 100) completed++;
+        else if (st.pct > 0) inProgress++;
+        else notStarted++;
+        rows.push({
+          id: s.id,
+          type: "datacenter",
+          name: s.centerName || "مركز بيانات",
+          track: "مركز البيانات (039)",
+          date: s.testDate || "-",
+          done: `${st.completedCount}/${st.total}`,
+          failed: st.notDone,
+          pct: st.pct
+        });
+      });
+
+      const sysAvg = sysSessions.length ? Math.round(sysPctSum / sysSessions.length) : 0;
+      const dcAvg = dcSessions.length ? Math.round(dcPctSum / dcSessions.length) : 0;
+      const overallReadiness = totalExams ? Math.round((sysPctSum + dcPctSum) / totalExams) : 0;
+
+      const setText = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+      setText("dashOverallReadiness", `${overallReadiness}%`);
+      setText("dashTotalExams", totalExams);
+      setText("dashExamsSplit", `${sysSessions.length} أنظمة • ${dcSessions.length} مركز بيانات`);
+      setText("dashCompletedExams", completed);
+      setText("dashCompletedRate", `${totalExams ? Math.round((completed / totalExams) * 100) : 0}% من الإجمالي`);
+      setText("dashInProgressExams", inProgress);
+      setText("dashNotStartedExams", notStarted);
+      setText("dashItemsPassed", totalItemsPassed);
+      setText("dashItemsTotal", `من أصل ${totalItemsAll} بند`);
+      setText("dashFailedItems", totalFailed);
+      setText("dashSysAvgPct", `${sysAvg}%`);
+      setText("dashDcAvgPct", `${dcAvg}%`);
+      setText("dashDistributionText", totalExams ? `${completed} مكتمل • ${inProgress} قيد التنفيذ • ${notStarted} لم يبدأ` : "لا توجد بيانات بعد");
+
+      const setWidth = (id, pct) => { const el = document.getElementById(id); if (el) el.style.width = `${pct}%`; };
+      setWidth("dashSysAvgBar", sysAvg);
+      setWidth("dashDcAvgBar", dcAvg);
+      if (totalExams > 0) {
+        setWidth("barCompletedSeg", (completed / totalExams) * 100);
+        setWidth("barInProgressSeg", (inProgress / totalExams) * 100);
+        setWidth("barNotStartedSeg", (notStarted / totalExams) * 100);
+      } else {
+        setWidth("barCompletedSeg", 0);
+        setWidth("barInProgressSeg", 0);
+        setWidth("barNotStartedSeg", 0);
+      }
+
+      const tbody = document.getElementById("dashDetailedTableBody");
+      if (tbody) {
+        if (rows.length === 0) {
+          tbody.innerHTML = `<tr><td colspan="8" class="p-4 text-center text-slate-400">لا توجد اختبارات مسجلة حتى الآن</td></tr>`;
+        } else {
+          tbody.innerHTML = rows.map(r => {
+            const badge = r.pct === 100
+              ? `<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold">مكتمل</span>`
+              : r.pct > 0
+              ? `<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold">غير مكتمل</span>`
+              : `<span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 font-bold">لم يبدأ</span>`;
+            return `
+              <tr onclick="openSessionWorkspace('${r.type}', '${escapeHtml(r.id)}')" class="hover:bg-slate-50 cursor-pointer">
+                <td class="p-3 font-bold text-slate-800">${escapeHtml(r.name)}</td>
+                <td class="p-3 text-slate-600">${r.track}</td>
+                <td class="p-3 text-slate-500">${escapeHtml(r.date)}</td>
+                <td class="p-3 text-center font-bold">${r.done}</td>
+                <td class="p-3 text-center font-bold text-red-600">${r.failed}</td>
+                <td class="p-3 text-center font-black text-[#3b5bdb]">${r.pct}%</td>
+                <td class="p-3 text-center">${badge}</td>
+                <td class="p-3 text-center no-print" onclick="event.stopPropagation()">
+                  <button type="button" onclick="printDirectSession('${r.type}', '${escapeHtml(r.id)}')"
+                    class="px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 font-bold cursor-pointer">🖨️</button>
+                </td>
+              </tr>
+            `;
+          }).join("");
+        }
+      }
+    }
 
     function getActiveSysSession() {
       return sysSessions.find(s => s.id === activeSysSessionId) || null;
@@ -2062,7 +1857,7 @@ service cloud.firestore {
       document.getElementById("statSysNa").textContent = stats.na;
     }
 
-    function renderSystemsWorkspace(session) {
+    function renderSysWorkspace(session) {
       document.getElementById("sysSystemName").value = session.systemName || "";
       document.getElementById("sysOwnerDept").value = session.ownerDept || "";
       document.getElementById("sysTestDate").value = session.testDate || "";
@@ -2075,7 +1870,7 @@ service cloud.firestore {
       syncSysHeaderMeta(session);
       renderSysTeamTable(session);
       renderSysCategories(session);
-      initSignaturePad("sysSigCanvas", session.signatureData, (dataUrl) => {
+      initSignaturePad("sysSigCanvas", session.signatureData || "", (dataUrl) => {
         const cur = getActiveSysSession();
         if (cur) {
           cur.signatureData = dataUrl;
@@ -2094,24 +1889,25 @@ service cloud.firestore {
 
     function renderSysTeamTable(session) {
       const tbody = document.getElementById("sysTeamTableBody");
-      const team = session.team || [];
+      const team = Array.isArray(session.team) ? session.team : [];
       tbody.innerHTML = team.map((m, idx) => `
         <tr>
           <td class="p-2 border border-slate-200 text-center font-bold">${idx + 1}</td>
-          <td class="p-1.5 border border-slate-200">
-            <input type="text" value="${escapeHtml(m.name)}" oninput="updateSysTeamMember(${idx}, 'name', this.value)"
-              class="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs" placeholder="الاسم" />
+          <td class="p-2 border border-slate-200">
+            <input type="text" value="${escapeHtml(m.name || "")}" oninput="updateSysTeamMember(${idx}, 'name', this.value)"
+              class="w-full rounded-lg border border-slate-200 px-2.5 py-1 text-xs" />
           </td>
-          <td class="p-1.5 border border-slate-200">
-            <input type="text" value="${escapeHtml(m.role)}" oninput="updateSysTeamMember(${idx}, 'role', this.value)"
-              class="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs" placeholder="الدور" />
+          <td class="p-2 border border-slate-200">
+            <input type="text" value="${escapeHtml(m.role || "")}" oninput="updateSysTeamMember(${idx}, 'role', this.value)"
+              class="w-full rounded-lg border border-slate-200 px-2.5 py-1 text-xs" />
           </td>
-          <td class="p-1.5 border border-slate-200">
-            <input type="text" value="${escapeHtml(m.dept)}" oninput="updateSysTeamMember(${idx}, 'dept', this.value)"
-              class="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs" placeholder="الإدارة" />
+          <td class="p-2 border border-slate-200">
+            <input type="text" value="${escapeHtml(m.dept || "")}" oninput="updateSysTeamMember(${idx}, 'dept', this.value)"
+              class="w-full rounded-lg border border-slate-200 px-2.5 py-1 text-xs" />
           </td>
-          <td class="p-1.5 border border-slate-200 text-center no-print">
-            <button type="button" onclick="removeSysTeamMember(${idx})" class="text-red-600 hover:bg-red-50 px-2 py-1 rounded font-bold cursor-pointer">×</button>
+          <td class="p-2 border border-slate-200 text-center no-print">
+            <button type="button" onclick="removeSysTeamMember(${idx})"
+              class="text-red-600 hover:underline font-bold cursor-pointer">حذف</button>
           </td>
         </tr>
       `).join("");
@@ -2120,16 +1916,16 @@ service cloud.firestore {
     window.addSysTeamMember = () => {
       const session = getActiveSysSession();
       if (!session) return;
-      session.team = session.team || [];
+      session.team = Array.isArray(session.team) ? session.team : [];
       session.team.push({ name: "", role: "", dept: "" });
       persistSession("systems", session);
       renderSysTeamTable(session);
     };
 
-    window.updateSysTeamMember = (idx, key, val) => {
+    window.updateSysTeamMember = (idx, field, value) => {
       const session = getActiveSysSession();
       if (!session || !session.team?.[idx]) return;
-      session.team[idx][key] = val;
+      session.team[idx][field] = value;
       persistSession("systems", session);
     };
 
@@ -2148,9 +1944,21 @@ service cloud.firestore {
       container.innerHTML = SYSTEM_TEST_TEMPLATE.map((cat, cIdx) => {
         const rowsHtml = cat.items.map((itemText, iIdx) => {
           const key = `${cIdx}_${iIdx}`;
-          const rec = results[key] || { status: "pending", notes: "", evidence: "" };
+          const rec = results[key] || { status: "pending", notes: "", evidence: "", images: [] };
           const st = rec.status || "pending";
+          const images = Array.isArray(rec.images) ? rec.images : [];
           const badgeClass = st === "pass" ? "status-pass" : st === "fail" ? "status-fail" : st === "na" ? "status-na" : "status-pending";
+
+          const thumbsHtml = images.map((imgSrc, imgIdx) => `
+            <div class="relative group inline-block">
+              <img src="${imgSrc}" onclick="openImagePreviewModal('${key}', ${imgIdx})"
+                title="انقر لتكبير الصورة"
+                class="w-11 h-11 object-cover rounded-lg border border-slate-300 cursor-pointer hover:ring-2 hover:ring-[#3b5bdb] transition" />
+              <button type="button" onclick="removeSysEvidenceImage('${key}', ${imgIdx})"
+                title="حذف الصورة"
+                class="no-print absolute -top-1.5 -left-1.5 w-4 h-4 rounded-full bg-red-600 text-white text-[10px] font-bold flex items-center justify-center shadow hover:bg-red-700 cursor-pointer">×</button>
+            </div>
+          `).join("");
 
           return `
             <tr class="hover:bg-slate-50/70">
@@ -2169,9 +1977,17 @@ service cloud.firestore {
                 <input type="text" value="${escapeHtml(rec.notes || "")}" oninput="updateSysItemResult('${key}', 'notes', this.value)"
                   placeholder="ملاحظات أو زمن التنفيذ..." class="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs" />
               </td>
-              <td class="p-2 border border-slate-200">
-                <input type="text" value="${escapeHtml(rec.evidence || "")}" oninput="updateSysItemResult('${key}', 'evidence', this.value)"
-                  placeholder="مرجع / لقطة شاشة" class="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs" />
+              <td class="p-2 border border-slate-200 space-y-1.5">
+                <div class="flex items-center gap-1.5">
+                  <input type="text" value="${escapeHtml(rec.evidence || "")}" oninput="updateSysItemResult('${key}', 'evidence', this.value)"
+                    placeholder="وصف / مرجع..." class="w-full rounded-lg border border-slate-200 px-2 py-1.5 text-xs" />
+                  <button type="button" onclick="triggerSysEvidenceImageUpload('${key}')"
+                    title="رفع صورة أو لقطة شاشة"
+                    class="no-print shrink-0 px-2.5 py-1.5 rounded-lg bg-blue-50 text-[#3b5bdb] border border-blue-200 hover:bg-blue-100 text-xs font-extrabold cursor-pointer">
+                    📷 رفع صورة
+                  </button>
+                </div>
+                ${thumbsHtml ? `<div class="flex flex-wrap items-center gap-1.5 pt-1">${thumbsHtml}</div>` : ""}
               </td>
             </tr>
           `;
@@ -2187,8 +2003,8 @@ service cloud.firestore {
                     <th class="p-2.5 border border-slate-200 w-12 text-center">م</th>
                     <th class="p-2.5 border border-slate-200">بند الاختبار والتحقق</th>
                     <th class="p-2.5 border border-slate-200 w-40">الحالة</th>
-                    <th class="p-2.5 border border-slate-200 w-52">الملاحظات والنتائج</th>
-                    <th class="p-2.5 border border-slate-200 w-40">الشاهد / المرجع</th>
+                    <th class="p-2.5 border border-slate-200 w-48">الملاحظات والنتائج</th>
+                    <th class="p-2.5 border border-slate-200 w-56">الشواهد والصور</th>
                   </tr>
                 </thead>
                 <tbody>${rowsHtml}</tbody>
@@ -2199,11 +2015,96 @@ service cloud.firestore {
       }).join("");
     }
 
+    function compressEvidenceImage(file, maxWidth = 960, quality = 0.72) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = reject;
+        reader.onload = () => {
+          const img = new Image();
+          img.onerror = reject;
+          img.onload = () => {
+            let width = img.width;
+            let height = img.height;
+            if (width > maxWidth) {
+              height = Math.round((height * maxWidth) / width);
+              width = maxWidth;
+            }
+            const canvas = document.createElement("canvas");
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext("2d");
+            ctx.drawImage(img, 0, 0, width, height);
+            resolve(canvas.toDataURL("image/jpeg", quality));
+          };
+          img.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    window.triggerSysEvidenceImageUpload = (key) => {
+      currentEvidenceUploadKey = key;
+      const input = document.getElementById("sysEvidenceImageInput");
+      if (input) input.click();
+    };
+
+    window.handleSysEvidenceImageSelected = async (e) => {
+      const files = Array.from(e.target.files || []);
+      const key = currentEvidenceUploadKey;
+      e.target.value = "";
+      if (!files.length || !key) return;
+
+      const session = getActiveSysSession();
+      if (!session) return;
+      session.results = session.results || {};
+      session.results[key] = session.results[key] || { status: "pending", notes: "", evidence: "", images: [] };
+      session.results[key].images = Array.isArray(session.results[key].images) ? session.results[key].images : [];
+
+      try {
+        for (const file of files) {
+          if (session.results[key].images.length >= 4) {
+            showToast("الحد الأقصى 4 صور لكل بند اختبار", "info");
+            break;
+          }
+          const compressedDataUrl = await compressEvidenceImage(file);
+          session.results[key].images.push(compressedDataUrl);
+        }
+        persistSession("systems", session);
+        renderSysCategories(session);
+        showToast("تم رفع وحفظ صورة الشاهد بنجاح", "success");
+      } catch (err) {
+        showToast("تعذر معالجة الصورة المرفوعة", "error");
+      }
+    };
+
+    window.removeSysEvidenceImage = (key, imgIdx) => {
+      const session = getActiveSysSession();
+      if (!session || !session.results?.[key]?.images) return;
+      session.results[key].images.splice(imgIdx, 1);
+      persistSession("systems", session);
+      renderSysCategories(session);
+      showToast("تم حذف الصورة", "info");
+    };
+
+    window.openImagePreviewModal = (key, imgIdx) => {
+      const session = getActiveSysSession();
+      const src = session?.results?.[key]?.images?.[imgIdx];
+      if (!src) return;
+      document.getElementById("imagePreviewFullImg").src = src;
+      document.getElementById("imagePreviewTitle").textContent = `معاينة شاهد الاختبار (صورة ${imgIdx + 1})`;
+      document.getElementById("imagePreviewModal").classList.remove("hidden");
+    };
+
+    window.closeImagePreviewModal = () => {
+      document.getElementById("imagePreviewModal").classList.add("hidden");
+      document.getElementById("imagePreviewFullImg").src = "";
+    };
+
     window.updateSysItemResult = (key, field, value) => {
       const session = getActiveSysSession();
       if (!session) return;
       session.results = session.results || {};
-      session.results[key] = session.results[key] || { status: "pending", notes: "", evidence: "" };
+      session.results[key] = session.results[key] || { status: "pending", notes: "", evidence: "", images: [] };
       session.results[key][field] = value;
       persistSession("systems", session);
       syncSysHeaderMeta(session);
