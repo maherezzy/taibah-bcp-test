@@ -750,7 +750,7 @@ service cloud.firestore {
 
       <div class="grid grid-cols-1 sm:grid-cols-4 gap-2 bg-slate-50 p-3 rounded-2xl border border-slate-200">
         <input id="newUserName" type="text" placeholder="الاسم" class="rounded-xl border border-slate-300 px-3 py-2 text-xs" />
-        <input id="newUserEmail" type="email" placeholder="البريد الإلكتروني" class="rounded-xl border border-slate-300 px-3 py-2 text-xs" />
+        <input id="newUserEmail" type="text" placeholder="اسم المستخدم أو البريد" class="rounded-xl border border-slate-300 px-3 py-2 text-xs" />
         <input id="newUserPass" type="password" placeholder="كلمة المرور" class="rounded-xl border border-slate-300 px-3 py-2 text-xs" />
         <select id="newUserRole" class="rounded-xl border border-slate-300 px-3 py-2 text-xs font-bold">
           <option value="tester">مختبر (Tester)</option>
@@ -835,7 +835,7 @@ service cloud.firestore {
   <!-- ========================================================= -->
   <script type="module">
     import { initializeApp, getApps, deleteApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-    import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, updatePassword, signOut, onAuthStateChanged, setPersistence, browserLocalPersistence } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+    import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, updatePassword, deleteUser, signOut, onAuthStateChanged, setPersistence, browserLocalPersistence } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
     import { getFirestore, collection, doc, setDoc, getDoc, getDocs, deleteDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
     const DEFAULT_FIREBASE_CONFIG = {
@@ -1284,6 +1284,41 @@ service cloud.firestore {
       showToast("تم نسخ قواعد Firestore Rules بنجاح", "success");
     };
 
+    async function resolveLoginEmail(rawIdentifier) {
+      const clean = rawIdentifier.trim().toLowerCase();
+      if (!clean) return "";
+      if (clean === BUILTIN_ADMIN.username) return BUILTIN_ADMIN.email;
+      if (clean.includes("@")) return clean;
+
+      const localUsers = getLocalUsers();
+      const localMatch = localUsers.find(u =>
+        u.username?.toLowerCase() === clean ||
+        u.name?.trim().toLowerCase() === clean ||
+        u.email?.split("@")[0].toLowerCase() === clean
+      );
+      if (localMatch && localMatch.email) return localMatch.email.toLowerCase();
+
+      if (isCloudActive && fbDb) {
+        try {
+          const snap = await getDocs(collection(fbDb, "bcp_users"));
+          let cloudEmail = "";
+          snap.forEach(d => {
+            const data = d.data();
+            if (
+              data.username?.toLowerCase() === clean ||
+              data.name?.trim().toLowerCase() === clean ||
+              data.email?.split("@")[0].toLowerCase() === clean
+            ) {
+              cloudEmail = (data.email || "").toLowerCase();
+            }
+          });
+          if (cloudEmail) return cloudEmail;
+        } catch (e) {}
+      }
+
+      return `${clean}@taibahu.edu.sa`;
+    }
+
     window.handleLogin = async (e) => {
       e.preventDefault();
       const rawIdentifier = document.getElementById("loginEmail").value.trim().toLowerCase();
@@ -1292,29 +1327,50 @@ service cloud.firestore {
       const btn = document.getElementById("loginSubmitBtn");
       errBox.classList.add("hidden");
 
-      const email = rawIdentifier === BUILTIN_ADMIN.username ? BUILTIN_ADMIN.email : rawIdentifier;
       btn.disabled = true;
       btn.textContent = "جاري التحقق والدخول...";
 
       try {
+        let email = rawIdentifier;
+        if (!email.includes("@")) {
+          const localMatchByUser = getLocalUsers().find(u =>
+            u.username?.toLowerCase() === rawIdentifier ||
+            u.email?.toLowerCase().split("@")[0] === rawIdentifier ||
+            u.name?.trim().toLowerCase() === rawIdentifier
+          );
+          if (localMatchByUser) {
+            email = localMatchByUser.email.toLowerCase();
+          } else {
+            email = `${rawIdentifier}@taibahu.edu.sa`;
+          }
+        }
+
         if (isCloudActive && fbAuth) {
           try {
             const cred = await signInWithEmailAndPassword(fbAuth, email, password);
+            const isMainAdmin = email === BUILTIN_ADMIN.email;
+            const uDoc = await getDoc(doc(fbDb, "bcp_users", cred.user.uid));
+
+            if (!uDoc.exists() && !isMainAdmin) {
+              await signOut(fbAuth).catch(() => {});
+              throw new Error("تم حذف هذا الحساب أو إلغاء صلاحيته من النظام.");
+            }
+
             let profile = {
               uid: cred.user.uid,
-              name: email === BUILTIN_ADMIN.email ? BUILTIN_ADMIN.name : email.split("@")[0],
+              username: email.split("@")[0],
+              name: isMainAdmin ? BUILTIN_ADMIN.name : email.split("@")[0],
               email,
-              role: email === BUILTIN_ADMIN.email ? "admin" : "tester",
+              role: isMainAdmin ? "admin" : "tester",
               active: true
             };
-            try {
-              const uDoc = await getDoc(doc(fbDb, "bcp_users", cred.user.uid));
-              if (uDoc.exists()) {
-                profile = { uid: cred.user.uid, ...uDoc.data() };
-              } else {
-                await setDoc(doc(fbDb, "bcp_users", cred.user.uid), profile, { merge: true }).catch(() => {});
-              }
-            } catch (e) {}
+
+            if (uDoc.exists()) {
+              profile = { uid: cred.user.uid, ...uDoc.data() };
+            } else if (isMainAdmin) {
+              await setDoc(doc(fbDb, "bcp_users", cred.user.uid), profile, { merge: true }).catch(() => {});
+            }
+
             if (profile.active === false) {
               await signOut(fbAuth);
               throw new Error("تم إيقاف هذا الحساب من قبل مدير النظام.");
@@ -1323,11 +1379,23 @@ service cloud.firestore {
             return;
           } catch (fbErr) {
             if (fbErr.code === "auth/user-not-found" || fbErr.code === "auth/invalid-credential") {
-              const localMatch = getLocalUsers().find(u => u.email.toLowerCase() === email && u.password === password && u.active !== false);
+              const localMatch = getLocalUsers().find(u =>
+                (u.email.toLowerCase() === email || u.username?.toLowerCase() === rawIdentifier) &&
+                u.password === password &&
+                u.active !== false
+              );
               if (localMatch) {
                 try {
-                  const newCred = await createUserWithEmailAndPassword(fbAuth, email, password);
-                  const syncedProfile = { uid: newCred.user.uid, name: localMatch.name, email, role: localMatch.role, active: true };
+                  const newCred = await createUserWithEmailAndPassword(fbAuth, localMatch.email.toLowerCase(), password);
+                  const syncedProfile = {
+                    uid: newCred.user.uid,
+                    username: localMatch.username || localMatch.email.split("@")[0],
+                    name: localMatch.name,
+                    email: localMatch.email.toLowerCase(),
+                    role: localMatch.role,
+                    active: true,
+                    authSecret: btoa(unescape(encodeURIComponent(password)))
+                  };
                   await setDoc(doc(fbDb, "bcp_users", newCred.user.uid), syncedProfile, { merge: true }).catch(() => {});
                   completeLoginSuccess(syncedProfile);
                   return;
@@ -1345,7 +1413,10 @@ service cloud.firestore {
         }
 
         const localUsers = getLocalUsers();
-        const found = localUsers.find(u => u.email.toLowerCase() === email && u.password === password);
+        const found = localUsers.find(u =>
+          (u.email.toLowerCase() === email || u.username?.toLowerCase() === rawIdentifier) &&
+          u.password === password
+        );
         if (!found) {
           throw new Error("بيانات الدخول غير صحيحة. تأكد من اسم المستخدم وكلمة المرور.");
         }
@@ -2538,11 +2609,12 @@ service cloud.firestore {
             });
           }
           const cloudPayload = {
+            username: email.split("@")[0],
             name,
             email,
             role,
             active,
-            ...(newPass ? { passwordHintUpdatedAt: Date.now() } : {})
+            ...(newPass ? { authSecret: btoa(unescape(encodeURIComponent(newPass))), passwordHintUpdatedAt: Date.now() } : {})
           };
           await setDoc(doc(fbDb, "bcp_users", uid), cloudPayload, { merge: true });
         } catch (err) {
@@ -2570,32 +2642,77 @@ service cloud.firestore {
       }
     }
 
+    async function removeFirebaseAuthUser(email, password) {
+      const cfg = getActiveFirebaseConfig();
+      if (!cfg || !email || !password) return false;
+      const secondaryName = `secondary_del_${Date.now()}`;
+      const secondaryApp = initializeApp(cfg, secondaryName);
+      const secondaryAuth = getAuth(secondaryApp);
+      try {
+        const cred = await signInWithEmailAndPassword(secondaryAuth, email, password);
+        await deleteUser(cred.user);
+        return true;
+      } catch (e) {
+        return false;
+      } finally {
+        await deleteApp(secondaryApp).catch(() => {});
+      }
+    }
+
     window.deleteManagedUser = async (uid) => {
       if (currentUser && currentUser.uid === uid) {
         showToast("لا يمكنك حذف الحساب النشط حالياً", "error");
         return;
       }
-      const filtered = getLocalUsers().filter(u => u.uid !== uid);
-      saveLocalUsers(filtered);
-      if (isCloudActive && fbDb) {
-        await deleteDoc(doc(fbDb, "bcp_users", uid)).catch(() => {});
+
+      const targetUser = cachedManagedUsers.find(u => u.uid === uid) || getLocalUsers().find(u => u.uid === uid);
+      let rawPass = targetUser?.password || "";
+      if (!rawPass && targetUser?.authSecret) {
+        try {
+          rawPass = decodeURIComponent(escape(atob(targetUser.authSecret)));
+        } catch (e) {}
       }
+
+      const filtered = getLocalUsers().filter(u => u.uid !== uid && u.email?.toLowerCase() !== targetUser?.email?.toLowerCase());
+      saveLocalUsers(filtered);
+
+      if (isCloudActive && fbDb) {
+        if (targetUser?.email && rawPass) {
+          await removeFirebaseAuthUser(targetUser.email, rawPass);
+        }
+        try {
+          await deleteDoc(doc(fbDb, "bcp_users", uid));
+          const allSnap = await getDocs(collection(fbDb, "bcp_users"));
+          for (const d of allSnap.docs) {
+            if (d.data()?.email?.toLowerCase() === targetUser?.email?.toLowerCase()) {
+              await deleteDoc(doc(fbDb, "bcp_users", d.id));
+            }
+          }
+        } catch (err) {
+          showToast("تعذر الحذف من السحابة: " + err.message, "error");
+        }
+      }
+
       await renderUsersList();
-      showToast("تم حذف المستخدم بنجاح", "success");
+      showToast("تم حذف المستخدم نهائياً من النظام و Firebase", "success");
     };
 
     window.addNewManagedUser = async () => {
       const name = document.getElementById("newUserName").value.trim();
-      const email = document.getElementById("newUserEmail").value.trim().toLowerCase();
+      const rawIdentifier = document.getElementById("newUserEmail").value.trim().toLowerCase();
       const pass = document.getElementById("newUserPass").value;
       const role = document.getElementById("newUserRole").value;
-      if (!name || !email || pass.length < 6) {
-        showToast("أكمل الاسم والبريد وكلمة المرور (6 أحرف على الأقل)", "error");
+      if (!name || !rawIdentifier || pass.length < 6) {
+        showToast("أكمل الاسم واسم المستخدم وكلمة المرور (6 أحرف على الأقل)", "error");
         return;
       }
 
+      const email = rawIdentifier.includes("@") ? rawIdentifier : `${rawIdentifier}@taibahu.edu.sa`;
+      const username = email.split("@")[0];
+      const authSecret = btoa(unescape(encodeURIComponent(pass)));
+
       const users = getLocalUsers();
-      const newUser = { uid: generateId("usr"), name, email, password: pass, role, active: true };
+      const newUser = { uid: generateId("usr"), username, name, email, password: pass, role, active: true };
       users.push(newUser);
       saveLocalUsers(users);
 
@@ -2604,15 +2721,19 @@ service cloud.firestore {
           let targetUid = newUser.uid;
           try {
             const authUid = await provisionFirebaseAuthUser(email, pass);
-            if (authUid) targetUid = authUid;
+            if (authUid) {
+              targetUid = authUid;
+              newUser.uid = authUid;
+              saveLocalUsers(users);
+            }
           } catch (authCreateErr) {
             if (authCreateErr.code === "auth/email-already-in-use") {
-              showToast("البريد مسجل مسبقاً في Firebase Auth، تم ربط الملف التعريفي في Firestore", "info");
+              showToast("الحساب مسجل مسبقاً في Firebase Auth، تم ربط الملف التعريفي في Firestore", "info");
             } else {
               showToast("تنبيه Firebase Auth: " + authCreateErr.message, "error");
             }
           }
-          await setDoc(doc(fbDb, "bcp_users", targetUid), { name, email, role, active: true }, { merge: true });
+          await setDoc(doc(fbDb, "bcp_users", targetUid), { username, name, email, role, active: true, authSecret }, { merge: true });
         } catch (err) {
           showToast("تعذر حفظ المستخدم في السحابة: " + err.message, "error");
         }
@@ -2622,7 +2743,7 @@ service cloud.firestore {
       document.getElementById("newUserEmail").value = "";
       document.getElementById("newUserPass").value = "";
       await renderUsersList();
-      showToast("تمت إضافة المستخدم بنجاح", "success");
+      showToast(`تمت إضافة المستخدم (${username}) بنجاح`, "success");
     };
 
     window.addEventListener("DOMContentLoaded", async () => {
