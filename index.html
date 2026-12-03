@@ -219,11 +219,11 @@
 
       <!-- القسم ج: صفحة لوحة الإحصائيات المستقلة -->
       <section id="executiveDashboardSection" class="hidden space-y-6">
-        <div class="bg-white rounded-3xl p-6 border border-slate-200/90 card-shadow space-y-6">
+        <div class="bg-white rounded-3xl p-6 border border-slate-200/90 card-shadow space-y-6 print-container">
           <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
             <div class="flex items-center gap-3">
               <button type="button" onclick="closeDashboardPage()"
-                class="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-slate-100 text-slate-700 hover:bg-slate-200 transition cursor-pointer">
+                class="no-print px-3.5 py-2 rounded-xl text-xs font-extrabold bg-slate-100 text-slate-700 hover:bg-slate-200 transition cursor-pointer">
                 → رجوع للنماذج الرئيسية
               </button>
               <span class="w-11 h-11 rounded-2xl taibah-gradient text-white flex items-center justify-center text-xl shadow-sm">📊</span>
@@ -232,10 +232,14 @@
                 <p class="text-xs text-slate-500">تحليل شامل لحالة جميع اختبارات استمرارية الأعمال والأنظمة ومركز البيانات</p>
               </div>
             </div>
-            <div class="flex items-center gap-2 text-xs">
+            <div class="flex flex-wrap items-center gap-2 text-xs">
               <span class="px-3.5 py-2 rounded-xl bg-blue-50 text-[#3b5bdb] font-extrabold border border-blue-100">
                 متوسط الجاهزية الكلية: <span id="dashOverallReadiness" class="text-sm font-black">0%</span>
               </span>
+              <button type="button" onclick="printExecutiveDashboard()"
+                class="no-print px-4 py-2 rounded-xl text-xs font-extrabold bg-indigo-600 text-white hover:bg-indigo-700 shadow-sm transition cursor-pointer">
+                🖨️ طباعة تقرير الإحصائيات
+              </button>
             </div>
           </div>
 
@@ -334,6 +338,7 @@
                     <th class="p-3 border-b border-slate-200 text-center">الملاحظات</th>
                     <th class="p-3 border-b border-slate-200 text-center">نسبة الإنجاز</th>
                     <th class="p-3 border-b border-slate-200 text-center">الحالة</th>
+                    <th class="p-3 border-b border-slate-200 text-center no-print">طباعة</th>
                   </tr>
                 </thead>
                 <tbody id="dashDetailedTableBody" class="divide-y divide-slate-100 bg-white"></tbody>
@@ -1433,7 +1438,7 @@ service cloud.firestore {
         });
 
         if (allRows.length === 0) {
-          tbody.innerHTML = `<tr><td colspan="7" class="p-6 text-center text-slate-400 font-bold">لا توجد اختبارات مسجلة لعرضها حالياً</td></tr>`;
+          tbody.innerHTML = `<tr><td colspan="8" class="p-6 text-center text-slate-400 font-bold">لا توجد اختبارات مسجلة لعرضها حالياً</td></tr>`;
         } else {
           tbody.innerHTML = allRows.map(r => {
             const stBadge = r.pct === 100
@@ -1450,12 +1455,35 @@ service cloud.firestore {
                 <td class="p-3 text-center font-bold ${r.failCount > 0 ? 'text-red-600' : 'text-slate-400'}">${r.failCount}</td>
                 <td class="p-3 text-center font-black text-[#3b5bdb]">${r.pct}%</td>
                 <td class="p-3 text-center">${stBadge}</td>
+                <td class="p-3 text-center no-print">
+                  <button type="button" onclick="event.stopPropagation(); printSpecificExam('${r.type}', '${r.id}')"
+                    title="طباعة تقرير هذا الاختبار"
+                    class="px-2.5 py-1.5 rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-600 hover:text-white font-extrabold text-[11px] transition cursor-pointer">
+                    🖨️ طباعة
+                  </button>
+                </td>
               </tr>
             `;
           }).join("");
         }
       }
     }
+
+    // =========================================================
+    // الطباعة المباشرة للإحصائيات ولكل اختبار
+    // =========================================================
+    window.printExecutiveDashboard = () => {
+      const header = document.querySelector("#portalSelectScreen > header");
+      if (header) header.classList.add("no-print");
+      window.print();
+    };
+
+    window.printSpecificExam = (type, sessionId) => {
+      openExamWorkspace(type, sessionId);
+      setTimeout(() => {
+        window.print();
+      }, 300);
+    };
 
     // =========================================================
     // التنقل بين صفحة الإحصائيات المستقلة وبوابة النماذج
@@ -1614,11 +1642,18 @@ service cloud.firestore {
             <div>
               <div class="flex items-start justify-between gap-2 mb-3">
                 ${statusBadge}
-                <button type="button" onclick="event.stopPropagation(); deleteSessionById('${currentExamType}', '${sess.id}')"
-                  title="حذف هذا الاختبار"
-                  class="w-8 h-8 rounded-xl bg-red-50 text-red-600 hover:bg-red-600 hover:text-white flex items-center justify-center text-xs font-bold transition cursor-pointer">
-                  🗑
-                </button>
+                <div class="flex items-center gap-1.5">
+                  <button type="button" onclick="event.stopPropagation(); printSpecificExam('${currentExamType}', '${sess.id}')"
+                    title="طباعة تقرير هذا الاختبار"
+                    class="w-8 h-8 rounded-xl bg-indigo-50 text-indigo-700 hover:bg-indigo-600 hover:text-white flex items-center justify-center text-xs font-bold transition cursor-pointer">
+                    🖨️
+                  </button>
+                  <button type="button" onclick="event.stopPropagation(); deleteSessionById('${currentExamType}', '${sess.id}')"
+                    title="حذف هذا الاختبار"
+                    class="w-8 h-8 rounded-xl bg-red-50 text-red-600 hover:bg-red-600 hover:text-white flex items-center justify-center text-xs font-bold transition cursor-pointer">
+                    🗑
+                  </button>
+                </div>
               </div>
               <h4 class="text-lg font-black text-slate-800 line-clamp-2 mb-1">${escapeHtml(title)}</h4>
               <p class="text-xs text-slate-500">${escapeHtml(sub)} • 📅 ${escapeHtml(dateStr)}</p>
