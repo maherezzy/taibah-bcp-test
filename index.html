@@ -106,6 +106,11 @@
         </div>
 
         <div class="flex flex-wrap items-center gap-2">
+          <!-- زر صفحة الإحصائيات المستقلة -->
+          <button type="button" id="toggleDashboardBtn" onclick="openDashboardPage()"
+            class="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 transition cursor-pointer">
+            📊 لوحة الإحصائيات
+          </button>
           <!-- أزرار مدير النظام فقط -->
           <button type="button" onclick="openFirebaseModal()"
             class="admin-only-btn hidden px-3.5 py-2 rounded-xl text-xs font-extrabold bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100 transition cursor-pointer">
@@ -211,6 +216,132 @@
         <!-- شبكة البطاقات -->
         <div id="sessionsCardsContainer" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5"></div>
       </div>
+
+      <!-- القسم ج: صفحة لوحة الإحصائيات المستقلة -->
+      <section id="executiveDashboardSection" class="hidden space-y-6">
+        <div class="bg-white rounded-3xl p-6 border border-slate-200/90 card-shadow space-y-6">
+          <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
+            <div class="flex items-center gap-3">
+              <button type="button" onclick="closeDashboardPage()"
+                class="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-slate-100 text-slate-700 hover:bg-slate-200 transition cursor-pointer">
+                → رجوع للنماذج الرئيسية
+              </button>
+              <span class="w-11 h-11 rounded-2xl taibah-gradient text-white flex items-center justify-center text-xl shadow-sm">📊</span>
+              <div>
+                <h2 class="text-base sm:text-lg font-black text-slate-800">لوحة الإحصائيات التنفيذية ومؤشرات الجاهزية</h2>
+                <p class="text-xs text-slate-500">تحليل شامل لحالة جميع اختبارات استمرارية الأعمال والأنظمة ومركز البيانات</p>
+              </div>
+            </div>
+            <div class="flex items-center gap-2 text-xs">
+              <span class="px-3.5 py-2 rounded-xl bg-blue-50 text-[#3b5bdb] font-extrabold border border-blue-100">
+                متوسط الجاهزية الكلية: <span id="dashOverallReadiness" class="text-sm font-black">0%</span>
+              </span>
+            </div>
+          </div>
+
+          <!-- بطاقات الأرقام الرئيسية -->
+          <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3.5">
+            <div class="rounded-2xl bg-slate-50 border border-slate-200 p-4">
+              <div class="text-xs font-bold text-slate-500">إجمالي الاختبارات</div>
+              <div id="dashTotalExams" class="text-2xl font-black text-slate-800 mt-1">0</div>
+              <div id="dashExamsSplit" class="text-[11px] text-slate-400 mt-1">0 أنظمة • 0 مركز بيانات</div>
+            </div>
+
+            <div class="rounded-2xl bg-emerald-50/80 border border-emerald-200 p-4">
+              <div class="text-xs font-bold text-emerald-700">✅ مكتملة (100%)</div>
+              <div id="dashCompletedExams" class="text-2xl font-black text-emerald-700 mt-1">0</div>
+              <div id="dashCompletedRate" class="text-[11px] text-emerald-600 mt-1">0% من الإجمالي</div>
+            </div>
+
+            <div class="rounded-2xl bg-amber-50/80 border border-amber-200 p-4">
+              <div class="text-xs font-bold text-amber-700">🔄 غير مكتملة (قيد التنفيذ)</div>
+              <div id="dashInProgressExams" class="text-2xl font-black text-amber-700 mt-1">0</div>
+              <div id="dashInProgressRate" class="text-[11px] text-amber-600 mt-1">تحتاج استكمال البنود</div>
+            </div>
+
+            <div class="rounded-2xl bg-slate-100/80 border border-slate-200 p-4">
+              <div class="text-xs font-bold text-slate-600">⬜ لم تبدأ بعد</div>
+              <div id="dashNotStartedExams" class="text-2xl font-black text-slate-700 mt-1">0</div>
+              <div id="dashNotStartedRate" class="text-[11px] text-slate-500 mt-1">بانتظار بدء الفحص</div>
+            </div>
+
+            <div class="rounded-2xl bg-sky-50/80 border border-sky-200 p-4">
+              <div class="text-xs font-bold text-[#0284c7]">📋 البنود المنجزة</div>
+              <div id="dashItemsPassed" class="text-2xl font-black text-[#0284c7] mt-1">0</div>
+              <div id="dashItemsTotal" class="text-[11px] text-sky-600 mt-1">من أصل 0 بند</div>
+            </div>
+
+            <div class="rounded-2xl bg-red-50/80 border border-red-200 p-4">
+              <div class="text-xs font-bold text-red-700">⚠️ ملاحظات / إخفاقات</div>
+              <div id="dashFailedItems" class="text-2xl font-black text-red-700 mt-1">0</div>
+              <div id="dashFailedRate" class="text-[11px] text-red-600 mt-1">تتطلب إجراءات تصحيحية</div>
+            </div>
+          </div>
+
+          <!-- شريط التوزيع البصري ومقارنة المسارين -->
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 pt-2">
+            <div class="lg:col-span-2 bg-slate-50/70 rounded-2xl p-4 border border-slate-200/80 flex flex-col justify-between">
+              <div class="flex items-center justify-between text-xs font-extrabold text-slate-700 mb-2">
+                <span>توزيع حالات الاختبارات المسجلة</span>
+                <span id="dashDistributionText" class="text-slate-500">لا توجد بيانات بعد</span>
+              </div>
+              <div class="w-full h-4 bg-slate-200 rounded-full overflow-hidden flex">
+                <div id="barCompletedSeg" class="bg-emerald-500 h-full transition-all duration-500" style="width: 0%" title="مكتمل"></div>
+                <div id="barInProgressSeg" class="bg-amber-400 h-full transition-all duration-500" style="width: 0%" title="قيد التنفيذ"></div>
+                <div id="barNotStartedSeg" class="bg-slate-400 h-full transition-all duration-500" style="width: 0%" title="لم يبدأ"></div>
+              </div>
+              <div class="flex flex-wrap items-center gap-4 mt-3 text-[11px] font-bold text-slate-600">
+                <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span> مكتمل (100%)</span>
+                <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span> غير مكتمل (قيد التنفيذ)</span>
+                <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-slate-400"></span> لم يبدأ بعد</span>
+              </div>
+            </div>
+
+            <div class="bg-slate-50/70 rounded-2xl p-4 border border-slate-200/80 space-y-3">
+              <div class="text-xs font-extrabold text-slate-700">متوسط إنجاز كل مسار</div>
+              <div>
+                <div class="flex justify-between text-[11px] font-bold mb-1">
+                  <span class="text-[#3b5bdb]">🖥️ اختبار الأنظمة الموحد</span>
+                  <span id="dashSysAvgPct" class="font-black text-slate-800">0%</span>
+                </div>
+                <div class="w-full h-2 bg-slate-200 rounded-full overflow-hidden">
+                  <div id="dashSysAvgBar" class="bg-[#3b5bdb] h-full transition-all duration-500" style="width: 0%"></div>
+                </div>
+              </div>
+              <div>
+                <div class="flex justify-between text-[11px] font-bold mb-1">
+                  <span class="text-[#0284c7]">🏢 مركز البيانات (Code: 039)</span>
+                  <span id="dashDcAvgPct" class="font-black text-slate-800">0%</span>
+                </div>
+                <div class="w-full h-2 bg-slate-200 rounded-full overflow-hidden">
+                  <div id="dashDcAvgBar" class="bg-[#0284c7] h-full transition-all duration-500" style="width: 0%"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- جدول تفصيلي لحالة جميع الاختبارات -->
+          <div class="pt-3 border-t border-slate-100">
+            <h3 class="text-sm font-black text-slate-800 mb-3">السجل التفصيلي لحالة الاختبارات والأنظمة</h3>
+            <div class="overflow-x-auto rounded-2xl border border-slate-200">
+              <table class="w-full text-right text-xs border-collapse">
+                <thead>
+                  <tr class="bg-slate-100 text-slate-700">
+                    <th class="p-3 border-b border-slate-200">اسم النظام / المركز</th>
+                    <th class="p-3 border-b border-slate-200">المسار</th>
+                    <th class="p-3 border-b border-slate-200">التاريخ</th>
+                    <th class="p-3 border-b border-slate-200 text-center">البنود المنجزة</th>
+                    <th class="p-3 border-b border-slate-200 text-center">الملاحظات</th>
+                    <th class="p-3 border-b border-slate-200 text-center">نسبة الإنجاز</th>
+                    <th class="p-3 border-b border-slate-200 text-center">الحالة</th>
+                  </tr>
+                </thead>
+                <tbody id="dashDetailedTableBody" class="divide-y divide-slate-100 bg-white"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
     </main>
   </div>
 
@@ -1192,7 +1323,159 @@ service cloud.firestore {
       const dChip = document.getElementById("dcCountChip");
       if (sChip) sChip.textContent = `${sysSessions.length} اختبارات مسجلة`;
       if (dChip) dChip.textContent = `${dcSessions.length} اختبارات مسجلة`;
+      updateExecutiveDashboard();
     }
+
+    function updateExecutiveDashboard() {
+      const totalExams = sysSessions.length + dcSessions.length;
+      let completed = 0;
+      let inProgress = 0;
+      let notStarted = 0;
+      let totalItems = 0;
+      let passedOrDoneItems = 0;
+      let failedOrNotDoneItems = 0;
+      let sysPctSum = 0;
+      let dcPctSum = 0;
+
+      sysSessions.forEach(s => {
+        const st = calcSystemsStats(s);
+        sysPctSum += st.pct;
+        totalItems += st.total;
+        passedOrDoneItems += st.pass;
+        failedOrNotDoneItems += st.fail;
+        if (st.pct === 100) completed++;
+        else if (st.pct > 0) inProgress++;
+        else notStarted++;
+      });
+
+      dcSessions.forEach(d => {
+        const st = calcDcStats(d);
+        dcPctSum += st.pct;
+        totalItems += st.total;
+        passedOrDoneItems += st.done;
+        failedOrNotDoneItems += st.notDone;
+        if (st.pct === 100) completed++;
+        else if (st.pct > 0) inProgress++;
+        else notStarted++;
+      });
+
+      const sysAvg = sysSessions.length > 0 ? Math.round(sysPctSum / sysSessions.length) : 0;
+      const dcAvg = dcSessions.length > 0 ? Math.round(dcPctSum / dcSessions.length) : 0;
+      const overallAvg = totalExams > 0 ? Math.round((sysPctSum + dcPctSum) / totalExams) : 0;
+      const completedRate = totalExams > 0 ? Math.round((completed / totalExams) * 100) : 0;
+
+      const setTxt = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+      setTxt("dashTotalExams", totalExams);
+      setTxt("dashExamsSplit", `${sysSessions.length} أنظمة • ${dcSessions.length} مركز بيانات`);
+      setTxt("dashCompletedExams", completed);
+      setTxt("dashCompletedRate", `${completedRate}% من الإجمالي`);
+      setTxt("dashInProgressExams", inProgress);
+      setTxt("dashNotStartedExams", notStarted);
+      setTxt("dashItemsPassed", passedOrDoneItems);
+      setTxt("dashItemsTotal", `من أصل ${totalItems} بند مفحوص`);
+      setTxt("dashFailedItems", failedOrNotDoneItems);
+      setTxt("dashOverallReadiness", `${overallAvg}%`);
+
+      setTxt("dashSysAvgPct", `${sysAvg}%`);
+      setTxt("dashDcAvgPct", `${dcAvg}%`);
+      const sysBar = document.getElementById("dashSysAvgBar");
+      const dcBar = document.getElementById("dashDcAvgBar");
+      if (sysBar) sysBar.style.width = `${sysAvg}%`;
+      if (dcBar) dcBar.style.width = `${dcAvg}%`;
+
+      const compPct = totalExams > 0 ? (completed / totalExams) * 100 : 0;
+      const progPct = totalExams > 0 ? (inProgress / totalExams) * 100 : 0;
+      const notPct = totalExams > 0 ? (notStarted / totalExams) * 100 : 0;
+
+      const bComp = document.getElementById("barCompletedSeg");
+      const bProg = document.getElementById("barInProgressSeg");
+      const bNot = document.getElementById("barNotStartedSeg");
+      if (bComp) bComp.style.width = `${compPct}%`;
+      if (bProg) bProg.style.width = `${progPct}%`;
+      if (bNot) bNot.style.width = `${notPct}%`;
+
+      setTxt(
+        "dashDistributionText",
+        totalExams > 0
+          ? `${completed} مكتمل • ${inProgress} قيد التنفيذ • ${notStarted} لم يبدأ`
+          : "لا توجد اختبارات مسجلة بعد"
+      );
+
+      // تحديث الجدول التفصيلي في صفحة الإحصائيات
+      const tbody = document.getElementById("dashDetailedTableBody");
+      if (tbody) {
+        const allRows = [];
+        sysSessions.forEach(s => {
+          const st = calcSystemsStats(s);
+          allRows.push({
+            id: s.id,
+            type: "systems",
+            name: s.systemName || "نظام بدون اسم",
+            track: "اختبار الأنظمة الموحد",
+            date: s.testDate || "-",
+            doneTxt: `${st.evaluated} / ${st.total}`,
+            failCount: st.fail,
+            pct: st.pct
+          });
+        });
+        dcSessions.forEach(d => {
+          const st = calcDcStats(d);
+          allRows.push({
+            id: d.id,
+            type: "datacenter",
+            name: d.centerName || "مركز بيانات",
+            track: "مركز البيانات (039)",
+            date: d.testDate || "-",
+            doneTxt: `${st.done} / ${st.total}`,
+            failCount: st.notDone,
+            pct: st.pct
+          });
+        });
+
+        if (allRows.length === 0) {
+          tbody.innerHTML = `<tr><td colspan="7" class="p-6 text-center text-slate-400 font-bold">لا توجد اختبارات مسجلة لعرضها حالياً</td></tr>`;
+        } else {
+          tbody.innerHTML = allRows.map(r => {
+            const stBadge = r.pct === 100
+              ? `<span class="px-2.5 py-1 rounded-full text-[11px] font-extrabold bg-emerald-100 text-emerald-800">✅ مكتمل</span>`
+              : r.pct > 0
+              ? `<span class="px-2.5 py-1 rounded-full text-[11px] font-extrabold bg-amber-100 text-amber-800">🔄 غير مكتمل</span>`
+              : `<span class="px-2.5 py-1 rounded-full text-[11px] font-extrabold bg-slate-100 text-slate-700">⬜ لم يبدأ</span>`;
+            return `
+              <tr onclick="openExamWorkspace('${r.type}', '${r.id}')" class="hover:bg-blue-50/50 cursor-pointer transition">
+                <td class="p-3 font-black text-slate-800">${escapeHtml(r.name)}</td>
+                <td class="p-3 text-slate-600 font-bold">${r.track}</td>
+                <td class="p-3 text-slate-500">${escapeHtml(r.date)}</td>
+                <td class="p-3 text-center font-bold text-slate-700">${r.doneTxt}</td>
+                <td class="p-3 text-center font-bold ${r.failCount > 0 ? 'text-red-600' : 'text-slate-400'}">${r.failCount}</td>
+                <td class="p-3 text-center font-black text-[#3b5bdb]">${r.pct}%</td>
+                <td class="p-3 text-center">${stBadge}</td>
+              </tr>
+            `;
+          }).join("");
+        }
+      }
+    }
+
+    // =========================================================
+    // التنقل بين صفحة الإحصائيات المستقلة وبوابة النماذج
+    // =========================================================
+    window.openDashboardPage = () => {
+      updateExecutiveDashboard();
+      document.getElementById("examTypeChoiceSection").classList.add("hidden");
+      document.getElementById("sessionsGridSection").classList.add("hidden");
+      document.getElementById("executiveDashboardSection").classList.remove("hidden");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    };
+
+    window.closeDashboardPage = () => {
+      document.getElementById("executiveDashboardSection").classList.add("hidden");
+      if (currentExamType) {
+        document.getElementById("sessionsGridSection").classList.remove("hidden");
+      } else {
+        document.getElementById("examTypeChoiceSection").classList.remove("hidden");
+      }
+    };
 
     async function persistSession(type, sessionObj) {
       sessionObj.updatedAt = Date.now();
@@ -1262,6 +1545,7 @@ service cloud.firestore {
     // =========================================================
     window.selectExamType = (type) => {
       currentExamType = type;
+      document.getElementById("executiveDashboardSection").classList.add("hidden");
       document.getElementById("examTypeChoiceSection").classList.add("hidden");
       document.getElementById("sessionsGridSection").classList.remove("hidden");
 
