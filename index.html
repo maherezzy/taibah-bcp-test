@@ -913,25 +913,38 @@ service cloud.firestore {
     // =========================================================
     function parseFirebaseConfigText(raw) {
       if (!raw) return null;
-      if (typeof raw === "object") return raw;
-      let text = String(raw).trim();
+      if (typeof raw === "object" && raw.apiKey && raw.projectId) return raw;
+      const text = String(raw).trim();
       if (!text) return null;
-      // إزالة التعليقات
-      text = text.replace(/\/\/.*$/gm, "").replace(/\/\*[\s\S]*?\*\//g, "");
-      const start = text.indexOf("{");
-      const end = text.lastIndexOf("}");
-      if (start === -1 || end === -1 || end <= start) return null;
-      let objStr = text.slice(start, end + 1);
-      // تحويل المفاتيح غير المحاطة بعلامات اقتباس إلى JSON صالح
-      objStr = objStr
-        .replace(/(['"])?([a-zA-Z0-9_]+)(['"])?\s*:/g, '"$2":')
-        .replace(/'/g, '"')
-        .replace(/,\s*}/g, "}");
+
+      // محاولة التحليل المباشر إذا كان النص JSON جاهزاً
       try {
-        const parsed = JSON.parse(objStr);
-        if (parsed && parsed.apiKey && parsed.projectId) return parsed;
-      } catch (e) {
-        console.error("Config parse error:", e);
+        const direct = JSON.parse(text);
+        if (direct && direct.apiKey && direct.projectId) return direct;
+      } catch (e) {}
+
+      // استخراج المفاتيح القياسية لـ Firebase بدقة مهما كانت صيغة الكود المنسوخ
+      const keys = [
+        "apiKey",
+        "authDomain",
+        "databaseURL",
+        "projectId",
+        "storageBucket",
+        "messagingSenderId",
+        "appId",
+        "measurementId"
+      ];
+      const extracted = {};
+      for (const k of keys) {
+        const regex = new RegExp(`["']?${k}["']?\\s*:\\s*["'\`]([^"'\`]+)["'\`]`);
+        const match = text.match(regex);
+        if (match && match[1]) {
+          extracted[k] = match[1].trim();
+        }
+      }
+
+      if (extracted.apiKey && extracted.projectId) {
+        return extracted;
       }
       return null;
     }
