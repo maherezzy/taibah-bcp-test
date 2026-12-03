@@ -624,8 +624,15 @@
     } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
     // إعداد افتراضي اختياري (يمكن تعبئته من داخل واجهة إعدادات Firebase)
-    const DEFAULT_FIREBASE_CONFIG = null;
-
+    const DEFAULT_FIREBASE_CONFIG = {
+  apiKey: "AIzaSyAxKIDTliZmrzQ8S2vFuJ7KMs2s543encw",
+  authDomain: "bcp-taibah-test.firebaseapp.com",
+  projectId: "bcp-taibah-test",
+  storageBucket: "bcp-taibah-test.firebasestorage.app",
+  messagingSenderId: "154147029834",
+  appId: "1:154147029834:web:21df2e13fcff88149bf7b3",
+  measurementId: "G-KFTBMGG9B7"
+};
     let fbApp = null;
     let fbAuth = null;
     let fbDb = null;
