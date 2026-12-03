@@ -1486,10 +1486,15 @@ service cloud.firestore {
       if (isCloudActive && fbAuth && fbDb) {
         try {
           const cred = await signInWithEmailAndPassword(fbAuth, email, password);
-          const uDoc = await getDoc(doc(fbDb, "bcp_users", cred.user.uid));
-          const profile = uDoc.exists()
-            ? uDoc.data()
-            : { uid: cred.user.uid, name: email.split("@")[0], email, role: "admin", active: true };
+          const userRef = doc(fbDb, "bcp_users", cred.user.uid);
+          const uDoc = await getDoc(userRef);
+          let profile;
+          if (uDoc.exists()) {
+            profile = uDoc.data();
+          } else {
+            profile = { uid: cred.user.uid, name: email.split("@")[0], email, role: "admin", active: true };
+            await setDoc(userRef, profile, { merge: true }).catch(() => {});
+          }
           if (profile.active === false) {
             await signOut(fbAuth);
             throw new Error("تم تعطيل هذا الحساب من قبل مدير النظام.");
@@ -2143,37 +2148,32 @@ service cloud.firestore {
     // =========================================================
     // التنقل بين البوابة والنماذج والتبويبات
     // =========================================================
-    window.selectExamType = function (type) {
-      activePortal = type;
-      document.getElementById("portalSelectScreen").classList.add("hidden");
-      document.getElementById("workspaceApp").classList.remove("hidden");
-
-      if (type === "systems") {
-        document.getElementById("workspaceSubTitle").textContent = "قسم استمرارية الأعمال التقنية";
-        document.getElementById("reportDeptSub").textContent = "قسم استمرارية الأعمال التقنية";
-        document.getElementById("reportMainTitle").textContent = "نموذج اختبار الأنظمة الموحد لخدمات استمرارية الأعمال";
-        document.getElementById("kpiLabel1").textContent = "إجمالي الاختبارات";
-        document.getElementById("kpiLabel2").textContent = "✅ نجح";
-        document.getElementById("kpiLabel3").textContent = "⚠️ جزئي / 🔄 جاري";
-        document.getElementById("kpiLabel4").textContent = "❌ فشل";
-      } else {
-        document.getElementById("workspaceSubTitle").textContent = "عمادة تقنية المعلومات والتحول الرقمي";
-        document.getElementById("reportDeptSub").textContent = "عمادة تقنية المعلومات والتحول الرقمي • Code: 039";
-        document.getElementById("reportMainTitle").textContent = "نموذج الاختبار الشامل لمركز البيانات (Data Center Assessment)";
-        document.getElementById("kpiLabel1").textContent = "إجمالي البنود (13 قسماً)";
-        document.getElementById("kpiLabel2").textContent = "☑ مكتمل";
-        document.getElementById("kpiLabel3").textContent = "⬜ لم يختبر";
-        document.getElementById("kpiLabel4").textContent = "☒ غير مكتمل";
+    window.handleLogout = async function () {
+      if (isCloudActive && fbAuth) {
+        try { await signOut(fbAuth); } catch (e) {}
       }
-
-      switchMainView("form");
-      renderActiveWorkspace();
+      currentUser = null;
+      localStorage.removeItem(STORAGE_KEYS.LOCAL_AUTH);
+      document.getElementById("workspaceApp").classList.add("hidden");
+      document.getElementById("portalSelectScreen").classList.add("hidden");
+      document.getElementById("portalSessionsGridSection").classList.add("hidden");
+      document.getElementById("authScreen").classList.remove("hidden");
+      refreshSetupAdminVisibility();
     };
 
-    window.backToPortalSelector = function () {
-      document.getElementById("workspaceApp").classList.add("hidden");
-      document.getElementById("portalSelectScreen").classList.remove("hidden");
-      updatePortalCounts();
+    window.exportSessionJson = function () {
+      const sess = activePortal === "systems" ? sessionsMap[currentSessionId] : dcSessionsMap[currentDcSessionId];
+      if (!sess) return;
+      const blob = new Blob([JSON.stringify(sess, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${(sess.title || sess.id).replace(/\s+/g, "_")}.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      showToast("تم تصدير ملف JSON للجلسة بنجاح");
     };
 
     window.switchMainView = function (view) {
