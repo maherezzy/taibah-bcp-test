@@ -814,6 +814,9 @@ service cloud.firestore {
   <!-- مدخل مخفي لرفع صور الشواهد لبنود اختبار الأنظمة -->
   <input id="sysEvidenceImageInput" type="file" accept="image/*" multiple class="hidden" onchange="handleSysEvidenceImageSelected(event)" />
 
+  <!-- مدخل مخفي لرفع صور الشواهد لبنود مركز البيانات -->
+  <input id="dcEvidenceImageInput" type="file" accept="image/*" multiple class="hidden" onchange="handleDcEvidenceImageSelected(event)" />
+
   <!-- نافذة معاينة الصورة بحجم كامل -->
   <div id="imagePreviewModal" onclick="closeImagePreviewModal()" class="fixed inset-0 z-[130] hidden bg-slate-900/80 backdrop-blur-xs flex items-center justify-center p-4">
     <div onclick="event.stopPropagation()" class="relative max-w-4xl w-full bg-white rounded-3xl p-4 shadow-2xl border border-slate-200 space-y-3">
@@ -1061,6 +1064,7 @@ service cloud.firestore {
     let unsubSys = null, unsubDc = null;
     let cachedManagedUsers = [];
     let currentEvidenceUploadKey = null;
+    let currentDcEvidenceUploadKey = null;
 
     function showToast(msg, type = "info") {
       const box = document.getElementById("toastBox");
@@ -2095,6 +2099,13 @@ service cloud.firestore {
       document.getElementById("imagePreviewModal").classList.remove("hidden");
     };
 
+    window.openDirectImagePreview = (src, title = "معاينة شاهد الاختبار") => {
+      if (!src) return;
+      document.getElementById("imagePreviewFullImg").src = src;
+      document.getElementById("imagePreviewTitle").textContent = title;
+      document.getElementById("imagePreviewModal").classList.remove("hidden");
+    };
+
     window.closeImagePreviewModal = () => {
       document.getElementById("imagePreviewModal").classList.add("hidden");
       document.getElementById("imagePreviewFullImg").src = "";
@@ -2187,9 +2198,21 @@ service cloud.firestore {
       sectionsContainer.innerHTML = DC_SECTIONS_TEMPLATE.map((sec, sIdx) => {
         const rowsHtml = sec.items.map((itemText, iIdx) => {
           const key = `${sIdx}_${iIdx}`;
-          const rec = itemsMap[key] || { status: "untested", notes: "" };
+          const rec = itemsMap[key] || { status: "untested", notes: "", images: [] };
           const st = rec.status || "untested";
+          const images = Array.isArray(rec.images) ? rec.images : [];
           const stClass = st === "done" ? "dc-done" : st === "notdone" ? "dc-notdone" : "dc-untested";
+
+          const thumbsHtml = images.map((imgSrc, imgIdx) => `
+            <div class="relative group inline-block">
+              <img src="${imgSrc}" onclick="openDirectImagePreview(this.src, 'معاينة شاهد مركز البيانات (صورة ${imgIdx + 1})')"
+                title="انقر لتكبير الصورة"
+                class="w-11 h-11 object-cover rounded-lg border border-slate-300 cursor-pointer hover:ring-2 hover:ring-[#0284c7] transition" />
+              <button type="button" onclick="removeDcEvidenceImage('${key}', ${imgIdx})"
+                title="حذف الصورة"
+                class="no-print absolute -top-1.5 -left-1.5 w-4 h-4 rounded-full bg-red-600 text-white text-[10px] font-bold flex items-center justify-center shadow hover:bg-red-700 cursor-pointer">×</button>
+            </div>
+          `).join("");
 
           return `
             <tr class="hover:bg-slate-50/70">
@@ -2207,6 +2230,14 @@ service cloud.firestore {
                 <input type="text" value="${escapeHtml(rec.notes || "")}" oninput="updateDcItemResult('${key}', 'notes', this.value)"
                   placeholder="ملاحظات الفحص الميداني..." class="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs" />
               </td>
+              <td class="p-2 border border-slate-200 space-y-1.5">
+                <button type="button" onclick="triggerDcEvidenceImageUpload('${key}')"
+                  title="رفع صورة أو شاهد ميداني"
+                  class="no-print w-full px-2.5 py-1.5 rounded-lg bg-sky-50 text-[#0284c7] border border-sky-200 hover:bg-sky-100 text-xs font-extrabold cursor-pointer">
+                  📷 رفع صورة
+                </button>
+                ${thumbsHtml ? `<div class="flex flex-wrap items-center gap-1.5 pt-1">${thumbsHtml}</div>` : ""}
+              </td>
             </tr>
           `;
         }).join("");
@@ -2221,7 +2252,8 @@ service cloud.firestore {
                     <th class="p-2.5 border border-slate-200 w-12 text-center">م</th>
                     <th class="p-2.5 border border-slate-200">عنصر الفحص والتحقق</th>
                     <th class="p-2.5 border border-slate-200 w-36">الحالة</th>
-                    <th class="p-2.5 border border-slate-200 w-64">الملاحظات</th>
+                    <th class="p-2.5 border border-slate-200 w-56">الملاحظات</th>
+                    <th class="p-2.5 border border-slate-200 w-44">الشواهد والصور</th>
                   </tr>
                 </thead>
                 <tbody>${rowsHtml}</tbody>
@@ -2232,15 +2264,59 @@ service cloud.firestore {
       }).join("");
     }
 
+    window.triggerDcEvidenceImageUpload = (key) => {
+      currentDcEvidenceUploadKey = key;
+      const input = document.getElementById("dcEvidenceImageInput");
+      if (input) input.click();
+    };
+
+    window.handleDcEvidenceImageSelected = async (e) => {
+      const files = Array.from(e.target.files || []);
+      const key = currentDcEvidenceUploadKey;
+      e.target.value = "";
+      if (!files.length || !key) return;
+
+      const session = getActiveDcSession();
+      if (!session) return;
+      session.items = session.items || {};
+      session.items[key] = session.items[key] || { status: "untested", notes: "", images: [] };
+      session.items[key].images = Array.isArray(session.items[key].images) ? session.items[key].images : [];
+
+      try {
+        for (const file of files) {
+          if (session.items[key].images.length >= 4) {
+            showToast("الحد الأقصى 4 صور لكل بند فحص", "info");
+            break;
+          }
+          const compressedDataUrl = await compressEvidenceImage(file);
+          session.items[key].images.push(compressedDataUrl);
+        }
+        persistSession("datacenter", session);
+        renderDcSummaryAndSections(session);
+        showToast("تم رفع وحفظ صورة الشاهد بنجاح", "success");
+      } catch (err) {
+        showToast("تعذر معالجة الصورة المرفوعة", "error");
+      }
+    };
+
+    window.removeDcEvidenceImage = (key, imgIdx) => {
+      const session = getActiveDcSession();
+      if (!session || !session.items?.[key]?.images) return;
+      session.items[key].images.splice(imgIdx, 1);
+      persistSession("datacenter", session);
+      renderDcSummaryAndSections(session);
+      showToast("تم حذف الصورة", "info");
+    };
+
     window.updateDcItemResult = (key, field, value) => {
       const session = getActiveDcSession();
       if (!session) return;
       session.items = session.items || {};
-      session.items[key] = session.items[key] || { status: "untested", notes: "" };
+      session.items[key] = session.items[key] || { status: "untested", notes: "", images: [] };
       session.items[key][field] = value;
       persistSession("datacenter", session);
       syncDcHeaderMeta(session);
-      renderDcSummaryAndSections(session);
+      if (field === "status") renderDcSummaryAndSections(session);
     };
 
     window.confirmDeleteCurrentSession = (type) => {
